@@ -10,7 +10,7 @@ export interface Settings {
 
 const KIND_LABEL: Record<EngineKind, string> = {
   ollama: "Ollama (내 컴퓨터)",
-  vllm: "vLLM (OpenAI 호환, 준비 중)",
+  vllm: "vLLM (OpenAI 호환)",
   gemini: "Gemini API (준비 중)",
 };
 

@@ -42,7 +42,8 @@ function showBanner(text: string | null): void {
 }
 
 function updateGuide(r: ConnectionResult | null): void {
-  if (!shouldShowOriginGuide(r)) {
+  // OLLAMA_ORIGINS 안내는 Ollama일 때만 보인다(vLLM 등에는 맞지 않는다).
+  if (settings.get().kind !== "ollama" || !shouldShowOriginGuide(r)) {
     guideHost.replaceChildren();
     return;
   }
