@@ -5,14 +5,51 @@ export interface LoadedChunks {
   source: "chunks.json" | "chunks.sample.json";
 }
 
+/** 이름·별칭·출판사 하나당 최대 길이 */
+const MAX_NAME_LENGTH = 100;
+/** title 최대 길이 */
+const MAX_TITLE_LENGTH = 200;
+/** 배열 하나당 최대 요소 수 */
+const MAX_LIST_LENGTH = 50;
+
+/** 글자 수(유니코드 코드포인트) */
+function charLength(s: string): number {
+  return [...s].length;
+}
+
+/** 빈 문자열·공백만 있는 문자열을 금지한다. */
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === "string" && v.trim().length > 0;
+}
+
+/** 이름·별칭 문자열 배열: 최대 50개, 하나당 100자 이하, 빈 문자열 금지. */
+function isNameList(v: unknown): v is string[] {
+  return (
+    Array.isArray(v) &&
+    v.length <= MAX_LIST_LENGTH &&
+    v.every((s) => isNonEmptyString(s) && charLength(s) <= MAX_NAME_LENGTH)
+  );
+}
+
 function isChunk(v: unknown): v is Chunk {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
+  if (o.kind !== "book" && o.kind !== "paper") return false;
+  // title: 순수 제목, 200자 이하, 빈 문자열 금지
+  if (!isNonEmptyString(o.title) || charLength(o.title) > MAX_TITLE_LENGTH) return false;
+  // authors: 문자열 배열, 1개 이상 50개 이하, 이름 하나당 100자 이하, 빈 문자열 금지
+  if (!isNameList(o.authors) || o.authors.length < 1) return false;
+  // 선택 필드: 있으면 같은 형식 검사
+  if (o.translators !== undefined && !isNameList(o.translators)) return false;
+  if (o.aliases !== undefined && !isNameList(o.aliases)) return false;
+  if (o.authorAliases !== undefined && !isNameList(o.authorAliases)) return false;
+  if (o.publisher !== undefined && !(isNonEmptyString(o.publisher) && charLength(o.publisher) <= MAX_NAME_LENGTH))
+    return false;
+  // 논문에는 역자·출판사를 넣지 않는다
+  if (o.kind === "paper" && (o.translators !== undefined || o.publisher !== undefined)) return false;
   return (
     typeof o.id === "string" &&
     /^BP-\d{3}$/.test(o.id) &&
-    (o.kind === "book" || o.kind === "paper") &&
-    typeof o.title === "string" &&
     typeof o.url === "string" &&
     typeof o.section === "string" &&
     typeof o.text === "string"

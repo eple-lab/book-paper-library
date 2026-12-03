@@ -1,4 +1,5 @@
 import type { Chunk } from "../types";
+import { chunkLabel } from "./chunk-label";
 import { el, safeHref } from "./dom";
 
 /** 서재 자료 목록: 종류, 제목, 주제, 출처 링크. 글은 textContent로만 넣는다. */
@@ -14,7 +15,7 @@ export function renderLibrary(chunks: Chunk[]): HTMLElement {
     list.appendChild(
       el("li", {}, [
         el("span", { cls: "kind", text: c.kind === "book" ? "책" : "논문" }),
-        el("span", { text: ` ${c.id} ${c.title} · ${c.section} ` }),
+        el("span", { text: ` ${c.id} ${chunkLabel(c)} · ${c.section} ` }),
         link,
       ]),
     );
