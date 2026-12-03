@@ -21,8 +21,9 @@ function isChunk(v: unknown): v is Chunk {
 
 async function tryLoad(path: string): Promise<Chunk[] | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`, { cache: "no-cache" });
+    const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`, { cache: "default" });
     if (!res.ok) return null;
+    // 재방문에는 브라우저 HTTP 캐시를 쓴다(cache: default).
     // dev 서버는 없는 파일에 index.html을 돌려줄 수 있어 JSON 파싱 실패도 "없음"으로 본다.
     const data: unknown = await res.json();
     if (!Array.isArray(data)) return null;
@@ -46,7 +47,7 @@ import type { Vectorstore } from "./embedding";
 /** vectorstore.json을 읽는다. 없거나 형식이 틀리면 null → 안전 모드. */
 export async function loadVectorstore(): Promise<Vectorstore | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/vectorstore.json`, { cache: "no-cache" });
+    const res = await fetch(`${import.meta.env.BASE_URL}data/vectorstore.json`, { cache: "default" });
     if (!res.ok) return null;
     const d = (await res.json()) as Record<string, unknown>;
     const dims = d.dimensions;

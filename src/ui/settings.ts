@@ -1,6 +1,7 @@
 import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
 import { el } from "./dom";
+import { createAutoOpen } from "./ollama-guide";
 
 export interface Settings {
   kind: EngineKind;
@@ -97,6 +98,19 @@ export function createSettingsPanel(
     result,
   ]);
 
+  // 연결 확인이 실패하면 설정 패널을 펼친다. 사용자가 닫아도 새 실패가 있으면 다시 연다.
+  const autoOpen = createAutoOpen();
+  let programmatic = false;
+  const setOpen = (open: boolean) => {
+    if (details.open === open) return;
+    programmatic = true;
+    details.open = open;
+  };
+  details.addEventListener("toggle", () => {
+    if (programmatic) programmatic = false;
+    else autoOpen.userToggled();
+  });
+
   const sync = () => {
     state.kind = select.value as EngineKind;
     state.cfg = {
@@ -124,11 +138,15 @@ export function createSettingsPanel(
     try {
       const r = await createAdapter(state.kind, state.cfg).checkConnection(state.cfg);
       ready = r.ok;
+      const act = autoOpen.onResult(r.ok);
+      if (act === "open") setOpen(true);
+      else if (act === "close") setOpen(false);
       result.textContent = r.message;
       result.className = `check-result ${r.ok ? "ok" : "bad"}`;
       setStatus(r);
     } catch {
       ready = false;
+      if (autoOpen.onResult(false) === "open") setOpen(true);
       result.textContent = "연결 확인 중 오류가 났어요.";
       result.className = "check-result bad";
       setStatus(null);

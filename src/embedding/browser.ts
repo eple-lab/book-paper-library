@@ -5,7 +5,9 @@ import { meanPoolNormalize } from "./pooling";
 import { DEFAULT_QUERY_PREFIX, withPrefix } from "./prefix";
 import type { EmbedProgress, QueryEmbedder } from "./types";
 
-export const MODEL_REPO = "onnx-community/embeddinggemma-300m-ONNX";
+import { EMBED_MODEL_REPO } from "./config";
+
+export const MODEL_REPO = EMBED_MODEL_REPO;
 const BASE = `https://huggingface.co/${MODEL_REPO}/resolve/main`;
 const MODEL_FILE = "model_no_gather_q4.onnx";
 const DATA_FILE = "model_no_gather_q4.onnx_data";
