@@ -121,7 +121,7 @@ npm test      # 테스트 실행 (vitest run)
 
   실제 주소 값은 사용자 환경마다 다르므로 저장소에 적지 않습니다. 배포된 HTTPS 페이지에서 `http://localhost` 호출이 막히는지는 문서상 [확인 필요]입니다.
 
-### vLLM (ngrok) — **예정** (앱 어댑터 준비 중)
+### vLLM (ngrok) — 구현됨, 실제 엔진 연결 시험 전
 
 - vLLM(OpenAI 호환) 서버; 대화 전용으로만 사용하고 임베딩은 브라우저가 함
 - Colab 노트북 준비됨(대화 전용); ngrok 주소 + 접속 키로 연결. 브라우저에서 ngrok 주소를 부를 때 `ngrok-skip-browser-warning: 1` 헤더를 붙임
