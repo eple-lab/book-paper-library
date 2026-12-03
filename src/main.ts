@@ -2,11 +2,13 @@ import "./style.css";
 import { loadChunks, loadVectorstore } from "./data";
 import type { ConnectionResult } from "./engines";
 import { createChat } from "./ui/chat";
-import type { QueryEmbedder } from "./embedding";
+import type { QueryEmbedder, Vectorstore } from "./embedding";
 import { el } from "./ui/dom";
+import { createEvalPanel } from "./ui/eval-panel";
 import { renderLibrary } from "./ui/library";
 import { createSettingsPanel } from "./ui/settings";
 import { detectOs, renderOriginGuide, shouldShowOriginGuide } from "./ui/ollama-guide";
+import type { Chunk } from "./types";
 
 const app = document.getElementById("app");
 if (!app) throw new Error("#app not found");
@@ -73,6 +75,9 @@ const lazyEmbedder: QueryEmbedder = {
     return realEmbedder.embedQuery(q, onProgress);
   },
 };
+// 평가 패널(F-10)이 채팅과 같은 자료·벡터를 쓰도록 현재 값을 공유한다.
+let currentChunks: Chunk[] = [];
+let currentStore: Vectorstore | null = null;
 const chat = createChat(settings, (msg) => {
   statusEl.textContent = "엔진: 오류";
   statusEl.className = "status bad";
@@ -108,9 +113,17 @@ app.append(
   guideHost,
   settings.root,
   chat.root,
+  // F-10 평가 실행 패널 (최소 연결)
+  createEvalPanel({
+    settings,
+    embedder: lazyEmbedder,
+    getChunks: () => currentChunks,
+    getStore: () => currentStore,
+  }).root,
 );
 
 void loadChunks().then(({ chunks, source }) => {
+  currentChunks = chunks;
   chat.setChunks(chunks);
   libraryHost.replaceChildren(renderLibrary(chunks));
   markLoaded("청크", chunks.length > 0);
@@ -124,6 +137,7 @@ void loadChunks().then(({ chunks, source }) => {
 
 // 벡터 파일이 없거나 틀리면 null → 안전 모드. 
 void loadVectorstore().then((v) => {
+  currentStore = v;
   chat.setStore(v);
   markLoaded("벡터", v !== null);
 });

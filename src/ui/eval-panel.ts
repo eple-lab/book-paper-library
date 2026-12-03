@@ -1,0 +1,282 @@
+/**
+ * F-10 평가 실행 패널 (별도 패널).
+ * 평가 실행 버튼, 진행률(몇 번째 질문/전체), 취소 버튼, 결과 표, JSON 다운로드 버튼.
+ * 화면 글은 textContent만 쓴다. innerHTML을 쓰지 않는다.
+ * 다운로드는 Blob + URL.createObjectURL, 끝나면 revokeObjectURL.
+ * 결과에 API 키·엔진 주소를 넣지 않는다(엔진 종류·모델 이름만).
+ */
+import questions from "../../eval/questions.json";
+import { createAdapter } from "../engines";
+import { DEFAULT_DOC_PREFIX, EMBED_MODEL_REPO } from "../embedding";
+import type { QueryEmbedder, Vectorstore } from "../embedding";
+import { GROUNDED_LABEL, judgeAnswer } from "../judge/judge";
+import type { JudgeInput, JudgeResult } from "../judge/judge";
+import { retrieve } from "../rag";
+import type { Retrieval } from "../rag";
+import { runEvaluation, summarize } from "../eval/run";
+import type { EvalDeps, EvalProgress, EvalQuestion, EvalResult, EvalSummary } from "../eval/run";
+import type { Chunk } from "../types";
+import { el } from "./dom";
+import type { SettingsPanel } from "./settings";
+
+const JUDGE_TIMEOUT_MS = 90_000;
+
+/** eval/questions.json (43개). 형태가 맞는지는 호출하는 쪽에서 보장. */
+export const EVAL_QUESTIONS = questions as unknown as EvalQuestion[];
+
+export interface EvalPanel {
+  root: HTMLElement;
+}
+
+export interface EvalPanelOptions {
+  /** 현재 엔진·모델 설정을 읽는다 (settings.get()). 키·주소는 결과에 넣지 않는다. */
+  settings: Pick<SettingsPanel, "get">;
+  /** 질문 임베딩 (채팅과 같은 임베더). 없으면 BM25 안전 모드. */
+  embedder?: QueryEmbedder | null;
+  /** 현재 서재 청크. */
+  getChunks: () => Chunk[];
+  /** 현재 벡터스토어. 없으면 BM25 안전 모드. */
+  getStore: () => Vectorstore | null;
+  /** 평가 질문 세트. 기본은 eval/questions.json. */
+  questionSet?: EvalQuestion[];
+}
+
+/** JSON 다운로드용 저장 형태. API 키·엔진 주소(baseUrl)는 넣지 않는다. */
+export interface EvalReport {
+  generatedAt: string;
+  engine: { kind: string; model: string };
+  totalQuestions: number;
+  summary: EvalSummary;
+  results: EvalResult[];
+}
+
+export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
+  const questions = opts.questionSet ?? EVAL_QUESTIONS;
+
+  let running = false;
+  let controller: AbortController | null = null;
+  let lastReport: EvalReport | null = null;
+
+  const runBtn = el("button", { text: "평가 실행", attrs: { type: "button", id: "eval-run-btn" } });
+  const cancelBtn = el("button", { text: "취소", attrs: { type: "button", id: "eval-cancel-btn", disabled: "" } });
+  const downloadBtn = el("button", {
+    text: "JSON 다운로드",
+    attrs: { type: "button", id: "eval-download-btn", disabled: "" },
+  });
+  const progress = el("p", { cls: "eval-progress", attrs: { role: "status", "aria-live": "polite" } });
+  const summaryHost = el("div", { cls: "eval-summary" });
+  const tableHost = el("div", { cls: "eval-table-host" });
+
+  /** 실행 중에는 실행 버튼 잠금(연타 방지). */
+  const updateControls = (): void => {
+    runBtn.disabled = running;
+    cancelBtn.disabled = !running;
+    downloadBtn.disabled = lastReport === null;
+  };
+
+  cancelBtn.addEventListener("click", () => controller?.abort());
+  downloadBtn.addEventListener("click", () => {
+    if (lastReport) downloadJson(lastReport);
+  });
+  runBtn.addEventListener("click", () => void run());
+
+  async function run(): Promise<void> {
+    if (running) return; // 연타 방지
+    running = true;
+    controller = new AbortController();
+    const { signal } = controller;
+    updateControls();
+    setProgress({ done: 0, total: questions.length, current: 0 });
+    tableHost.replaceChildren();
+    summaryHost.replaceChildren();
+
+    // 앱의 기존 흐름을 그대로 재사용한다: retrieve → buildPrompt → generate → judge.
+    const deps: EvalDeps = {
+      retrieve: (question) => retrieveForEval(question, opts, signal),
+      generate: async (req) => {
+        const { kind, cfg } = opts.settings.get();
+        let text = "";
+        await createAdapter(kind, cfg).generate(req, (t) => {
+          text += t;
+        });
+        return text;
+      },
+      judge: (input, sig) => judgeForEval(opts.settings, input, sig),
+    };
+
+    try {
+      const results = await runEvaluation(questions, deps, {
+        signal,
+        onProgress: setProgress,
+      });
+      const summary = summarize(results);
+      const { kind, cfg } = opts.settings.get();
+      // 키·주소는 넣지 않는다. 엔진 종류와 모델 이름만.
+      lastReport = {
+        generatedAt: new Date().toISOString(),
+        engine: { kind, model: cfg.model },
+        totalQuestions: results.length,
+        summary,
+        results,
+      };
+      renderSummary(summaryHost, summary);
+      renderResults(tableHost, results);
+      if (signal.aborted) {
+        setText(`${progressPrefix(results.length, questions.length)} 취소됨 — 지금까지 ${results.length}개 결과를 표시합니다.`);
+      } else {
+        setText(`${results.length}/${questions.length} 완료`);
+      }
+    } catch (e) {
+      void e;
+      setText("평가 실행 중 오류가 났어요.");
+    } finally {
+      running = false;
+      controller = null;
+      updateControls();
+    }
+  }
+
+  function setProgress(p: EvalProgress): void {
+    setText(`${p.current}/${p.total}${p.currentId ? ` ${p.currentId}` : ""}`);
+  }
+
+  function setText(t: string): void {
+    progress.textContent = t; // textContent만 사용
+  }
+
+  const root = el("section", { cls: "eval-panel" }, [
+    el("h2", { text: "평가 실행" }),
+    el("p", {
+      cls: "hint",
+      text: `평가 질문 ${questions.length}개를 현재 엔진·모델로 순차 실행해 답변·판정·성능표를 만듭니다. 합격선은 정하지 않습니다(숫자만).`,
+    }),
+    el("div", { cls: "actions" }, [runBtn, cancelBtn, downloadBtn]),
+    progress,
+    summaryHost,
+    tableHost,
+  ]);
+  updateControls();
+
+  return { root };
+}
+
+function progressPrefix(done: number, total: number): string {
+  return `${done}/${total}`;
+}
+
+/** 채팅 화면(src/ui/chat.ts)과 같은 규칙으로 검색한다. 임베딩 실패는 BM25 안전 모드로. */
+async function retrieveForEval(question: string, opts: EvalPanelOptions, signal: AbortSignal): Promise<Retrieval> {
+  const chunks = opts.getChunks();
+  const store = opts.getStore();
+  const embedder = opts.embedder ?? null;
+  let queryVec: number[] | null = null;
+
+  if (
+    embedder &&
+    store &&
+    store.model === EMBED_MODEL_REPO &&
+    store.docPrefix === DEFAULT_DOC_PREFIX &&
+    !signal.aborted
+  ) {
+    try {
+      const v = await embedder.embedQuery(question);
+      if (!signal.aborted && v.length === store.dimensions) queryVec = v;
+    } catch {
+      /* 임베딩 실패 → BM25 안전 모드 */
+    }
+  }
+
+  return retrieve(question, chunks, { queryVec, vectors: queryVec ? store!.vectors : null });
+}
+
+/** 채팅 화면과 같은 판정: 같은 엔진으로 한 번 더 호출, 90초 타임아웃, 상위 signal 연동. */
+async function judgeForEval(settings: Pick<SettingsPanel, "get">, input: JudgeInput, parent: AbortSignal): Promise<JudgeResult> {
+  const { kind, cfg } = settings.get();
+  const ctl = new AbortController();
+  const onAbort = (): void => ctl.abort();
+  if (parent.aborted) ctl.abort();
+  else parent.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => ctl.abort(), JUDGE_TIMEOUT_MS);
+  try {
+    return await judgeAnswer(createAdapter(kind, cfg), input, ctl.signal);
+  } finally {
+    clearTimeout(timer);
+    parent.removeEventListener("abort", onAbort);
+  }
+}
+
+function pct(n: number): string {
+  return `${(Number.isFinite(n) ? n * 100 : 0).toFixed(1)}%`;
+}
+
+function num(n: number): string {
+  return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : "0";
+}
+
+/** 성능표. 합격 판정은 하지 않는다. */
+function renderSummary(host: HTMLElement, s: EvalSummary): void {
+  const rows: [string, string][] = [
+    ["전체 질문", String(s.total)],
+    ["답변 생성", String(s.answeredCount)],
+    ["거절", String(s.refusedCount)],
+    ["근거율", pct(s.groundedRate)],
+    ["거절 정확도", pct(s.refusalAccuracy)],
+    ["판정 기준 거절 적절률", pct(s.judgeRefusalCorrectRate)],
+    ["불필요한 거절률", pct(s.unnecessaryRefusalRate)],
+    ["평균 지연(ms)", num(s.avgLatencyMs)],
+    ["엔진·검색 실패 수", String(s.engineFailureCount)],
+    ["판정 실패 수", String(s.judgeFailureCount)],
+    ["판정 성공 수", String(s.judgedCount)],
+    ["기대 청크 적중률", pct(s.retrievalHitRate)],
+  ];
+  const table = el("table", { cls: "eval-summary-table" }, [
+    el("tbody", {}, rows.map(([k, v]) => el("tr", {}, [el("th", { text: k }), el("td", { text: v })]))),
+  ]);
+  host.replaceChildren(el("h3", { text: "성능표" }), table);
+}
+
+/** 결과 표. 모든 글은 textContent로만 넣는다. */
+function renderResults(host: HTMLElement, results: EvalResult[]): void {
+  const header = ["번호", "id", "유형", "질문", "거절", "정답 거절", "근거", "거절 판정", "청크 적중", "근거 약함", "안전 모드", "판정 실패", "오류", "지연(ms)", "답변"];
+  const head = el("tr", {}, header.map((h) => el("th", { text: h })));
+  const rows = results.map((r, i) => {
+    const grounded = r.judge ? GROUNDED_LABEL[r.judge.grounded] : r.judgeFailed ? "판정 실패" : "-";
+    const refusalCorrect = r.judge ? (r.judge.refusalCorrect ? "적절" : "부적절") : "-";
+    return el("tr", {}, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: r.id }),
+      el("td", { text: r.type }),
+      el("td", { text: r.question }),
+      el("td", { text: r.refused === null ? "-" : r.refused ? "거절" : "답변" }),
+      el("td", { text: r.expectRefusal ? "거절" : "답변" }),
+      el("td", { text: grounded }),
+      el("td", { text: refusalCorrect }),
+      el("td", { text: r.retrievalHit === null ? "-" : r.retrievalHit ? "적중" : "미적중" }),
+      el("td", { text: r.retrievalWeak === null ? "-" : r.retrievalWeak ? "약함" : "-" }),
+      el("td", { text: r.safeMode === null ? "-" : r.safeMode ? "BM25" : "벡터" }),
+      el("td", { text: r.judgeFailed ? (r.judgeError ?? "판정 실패") : "-" }),
+      el("td", { text: r.error ?? (r.ok ? "-" : "실패") }),
+      el("td", { text: num(r.latencyMs) }),
+      el("td", { text: r.answer ?? "" }),
+    ]);
+  });
+  const table = el("table", { cls: "eval-results-table" }, [el("thead", {}, [head]), el("tbody", {}, rows)]);
+  host.replaceChildren(el("h3", { text: "결과 표" }), table);
+}
+
+/** JSON 저장 + 다운로드. Blob + URL.createObjectURL, 끝나면 revoke. */
+function downloadJson(report: EvalReport): void {
+  const json = JSON.stringify(report, null, 2);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `eval-results-${report.generatedAt.replace(/[:.]/g, "-")}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url); // 끝나면 revoke
+  }
+}
