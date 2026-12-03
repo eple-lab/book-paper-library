@@ -8,10 +8,10 @@ import {
 } from "./prefix";
 
 describe("접두어", () => {
-  it("기본값은 접두어 없음 (결정 전)", () => {
-    expect(DEFAULT_QUERY_PREFIX).toBe("");
-    expect(DEFAULT_DOC_PREFIX).toBe("");
-    expect(withPrefix("무엇을 읽을까?", DEFAULT_QUERY_PREFIX)).toBe("무엇을 읽을까?");
+  it("기본값은 embeddinggemma 접두어 (팀장 시험 결과)", () => {
+    expect(DEFAULT_QUERY_PREFIX).toBe(GEMMA_QUERY_PREFIX);
+    expect(DEFAULT_DOC_PREFIX).toBe(GEMMA_DOC_PREFIX);
+    expect(withPrefix("무엇을 읽을까?", DEFAULT_QUERY_PREFIX)).toBe("task: search result | query: 무엇을 읽을까?");
   });
 
   it("후보 접두어 값", () => {

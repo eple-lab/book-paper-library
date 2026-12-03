@@ -1,5 +1,6 @@
 import { createAdapter, EngineError } from "../engines";
 import type { Chunk } from "../types";
+import { DEFAULT_DOC_PREFIX, EMBED_MODEL_REPO } from "../embedding";
 import type { EmbedProgress, QueryEmbedder, Vectorstore } from "../embedding";
 import { REFUSAL_MESSAGE, buildPrompt, retrieve } from "../rag";
 import { el } from "./dom";
@@ -104,6 +105,8 @@ export function createChat(
     let safeReason = "";
     if (!embedder) safeReason = "임베딩 모듈 없음";
     else if (!store) safeReason = "벡터 파일 없음";
+    else if (store.model !== EMBED_MODEL_REPO) safeReason = "벡터 파일 모델 불일치";
+    else if (store.docPrefix !== DEFAULT_DOC_PREFIX) safeReason = "벡터 파일 접두어 불일치";
     else {
       stage.textContent = "1/3 임베딩";
       try {
