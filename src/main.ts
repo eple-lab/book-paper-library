@@ -6,6 +6,7 @@ import type { QueryEmbedder } from "./embedding";
 import { el } from "./ui/dom";
 import { renderLibrary } from "./ui/library";
 import { createSettingsPanel } from "./ui/settings";
+import { detectOs, renderOriginGuide, shouldShowOriginGuide } from "./ui/ollama-guide";
 
 const app = document.getElementById("app");
 if (!app) throw new Error("#app not found");
@@ -15,6 +16,7 @@ const banner = el("div", { cls: "banner", attrs: { role: "alert", hidden: "" } }
 const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" } });
 const bannerText = el("span");
 banner.append(bannerText, retryBtn);
+const guideHost = el("div", { cls: "guide-host" });
 const scope = el("p", { cls: "scope", text: "자료를 불러오는 중…" });
 const loadStatus = el("p", { cls: "scope", attrs: { role: "status" }, text: "자료 0/2 불러오는 중" });
 const loadBar = el("progress", { attrs: { max: "2", value: "0", "aria-label": "자료 불러오기 진행률" } });
@@ -37,7 +39,19 @@ function showBanner(text: string | null): void {
   banner.removeAttribute("hidden");
 }
 
+function updateGuide(r: ConnectionResult | null): void {
+  if (!shouldShowOriginGuide(r)) {
+    guideHost.replaceChildren();
+    return;
+  }
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  guideHost.replaceChildren(
+    renderOriginGuide({ origin: location.origin, os: detectOs(nav), onRetry: () => checkBtn()?.click() }),
+  );
+}
+
 const settings = createSettingsPanel((r: ConnectionResult | null) => {
+  updateGuide(r);
   if (r?.ok) {
     statusEl.textContent = "엔진: 연결됨";
     statusEl.className = "status ok";
@@ -91,6 +105,7 @@ app.append(
     statusEl,
   ]),
   banner,
+  guideHost,
   settings.root,
   chat.root,
 );

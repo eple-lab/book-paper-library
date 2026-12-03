@@ -56,14 +56,14 @@
 
 | ID | 구분 | 주제 | 청크 | 책·논문 제목 | URL |
 | --- | --- | --- | --- | --- | --- |
-| BP-001 | 책 | 존재와 시간 | 1 | 하이데거 『존재와 시간』 | [조사 중] |
-| BP-002 | 책 | 차이와 반복 | 1 | 들뢰즈 『차이와 반복』 | [조사 중] |
-| BP-003 | 책 | 마음 | 1 | 나쓰메 소세키 『마음』 | [조사 중] |
-| BP-004 | 책 | 희생양 | 1 | 르네 지라르 『희생양』 | [조사 중] |
-| BP-005 | 책 | 물리학 책 | 1 | 카를로 로벨리 『모든 순간의 물리학』 | [조사 중] |
-| BP-006 | 책 | 양자물리 책 | 1 | 카를로 로벨리 『보이는 세상은 실재가 아니다』 | [조사 중] |
-| BP-007 | 책 | AGI 관련 책 | 1 | 닉 보스트롬 『슈퍼인텔리전스』 | [조사 중] |
-| BP-008 | 책 | AGI 관련 책 | 1 | 스튜어트 러셀 『어떻게 인간과 공존하는 인공지능을 만들 것인가』 (원제 Human Compatible) | [조사 중] |
+| BP-001 | 책 | 존재와 시간 | 1 | 하이데거 『존재와 시간』 | https://product.kyobobook.co.kr/detail/S000000702999 |
+| BP-002 | 책 | 차이와 반복 | 1 | 들뢰즈 『차이와 반복』 | https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=476667 |
+| BP-003 | 책 | 마음 | 1 | 나쓰메 소세키 『마음』 | https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=289025035 |
+| BP-004 | 책 | 희생양 | 1 | 르네 지라르 『희생양』 | https://product.kyobobook.co.kr/detail/S000000618706 |
+| BP-005 | 책 | 물리학 책 | 1 | 카를로 로벨리 『모든 순간의 물리학』 | https://ebook-product.kyobobook.co.kr/dig/epd/sam/E000003158804 |
+| BP-006 | 책 | 양자물리 책 | 1 | 카를로 로벨리 『보이는 세상은 실재가 아니다』 | https://ebook-product.kyobobook.co.kr/dig/epd/sam/E000003158904 |
+| BP-007 | 책 | AGI 관련 책 | 1 | 닉 보스트롬 『슈퍼인텔리전스』 | https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000003179951 |
+| BP-008 | 책 | AGI 관련 책 | 1 | 스튜어트 러셀 『어떻게 인간과 공존하는 인공지능을 만들 것인가』 (원제 Human Compatible) | https://ridibooks.com/books/1546000840 |
 | BP-009 | 논문 | AI 논문 | 1 | Attention Is All You Need (arXiv 1706.03762) | https://arxiv.org/abs/1706.03762 |
 | BP-010 | 논문 | AI 논문 | 1 | Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (arXiv 2306.05685) | https://arxiv.org/abs/2306.05685 |
 | BP-011 | 논문 | AI 논문 | 1 | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (arXiv 2005.11401) | https://arxiv.org/abs/2005.11401 |
@@ -175,10 +175,11 @@
 ## 13. 사용자 설정과 지원 환경
 
 1. 로컬 엔진을 쓰려면 Ollama를 설치하고 대화용 모델(예: `llama3.2`)을 받는다. 임베딩 모델은 브라우저가 알아서 받는다.
-2. 배포 주소(`https://eple-lab.github.io`)에서 로컬 Ollama를 부르려면 `OLLAMA_ORIGINS`에 그 주소를 넣고 Ollama를 다시 시작한다.
-   - Windows: `setx OLLAMA_ORIGINS "https://eple-lab.github.io"` 후 Ollama 재시작
-   - macOS: `launchctl setenv OLLAMA_ORIGINS "https://eple-lab.github.io"` 후 Ollama 재시작
-   - Linux: systemd 서비스의 `Environment`에 추가하고 재시작
+2. 로컬 Ollama를 부르려면 `OLLAMA_ORIGINS`에 지금 열린 페이지의 주소(`location.origin`)를 넣고 Ollama를 다시 시작한다. 와일드카드(`*`)가 아니라 정확한 주소를 쓴다. 배포 주소는 `https://eple-lab.github.io`, 개발 서버는 `http://localhost:5173`이다. 앱은 연결에 실패하면 엔진 설정을 자동으로 펼치고, 사용자의 OS를 판별해 그 OS의 명령만 복사 버튼과 함께 보여 준다(판별 실패 시 세 OS 모두, "다른 OS 보기" 토글).
+   - Windows(PowerShell): `setx OLLAMA_ORIGINS "<주소>"` 후 작업 표시줄에서 Ollama를 종료하고 다시 실행(새 프로세스에만 적용)
+   - macOS: `launchctl setenv OLLAMA_ORIGINS "<주소>"` 후 메뉴 막대의 Ollama 앱을 종료하고 다시 실행
+   - Linux: `sudo systemctl edit ollama.service`의 `[Service]` 아래에 `Environment="OLLAMA_ORIGINS=<주소>"`를 추가하고 `sudo systemctl restart ollama`
+   - 이 안내는 "연결 불가"일 때만 보인다. 모델 없음(404), 키 오류(401), 임베딩 전용 모델 선택(400)은 각각의 원인 메시지만 보인다.
 3. 브라우저는 Chrome 또는 Edge를 권장한다. Safari는 지원하지 않는다 `[확인 필요]`(참조 구현이 로컬 모델 동작이 불안정하다고 밝혔고 우리는 시험하지 않았다).
 4. HTTPS 배포 페이지에서 `http://localhost` 호출이 막히는지, 로컬 네트워크 권한 안내가 필요한지는 배포 후 확인한다 `[확인 필요]`(06-acceptance 4장).
 5. 연결에 실패하면 화면의 안내 배너가 위 설정을 알려 준다. 같은 안내를 README에도 둔다.
