@@ -1,0 +1,79 @@
+import { detectInjection } from "../rag/prompt";
+import { REFUSAL_CONFIG } from "./config";
+import type { InfoKind } from "./config";
+import { detectInfoRequest } from "./request-intent";
+
+/** 거절한 겹. 평가 결과의 refusalLayer에 이 값을 그대로 남긴다. 거절하지 않았으면 null. */
+export type RefusalLayer = "injection" | "info-request" | "weak-evidence" | "model";
+
+/** 겹 번호(문서의 ①②③④) */
+export const LAYER_NUMBER: Record<RefusalLayer, 1 | 2 | 3 | 4> = {
+  injection: 1,
+  "info-request": 2,
+  "weak-evidence": 3,
+  model: 4,
+};
+
+/** 고정 문구 종류: ①→A, ②→B, ③→C. ④(모델 거절)는 고정 문구가 없다. */
+export type FixedMessageKey = "A" | "B" | "C";
+
+export interface LayerInput {
+  question: string;
+  /** 검색 결과 요약. 벡터 모드면 코사인 1순위 점수, 안전 모드면 BM25 1순위 점수(검색 결과가 없으면 null) */
+  search: { safeMode: boolean; topScore: number | null };
+  /** 제목 색인(#41) 결과. 없으면 null */
+  lookup?: { found: boolean; bestId: string | null } | null;
+}
+
+export type LayerDecision =
+  | {
+      action: "refuse";
+      layer: "injection" | "info-request" | "weak-evidence";
+      message: FixedMessageKey;
+      showNearbyChips: boolean;
+      /** ①이면 걸린 인젝션 패턴 이름들, ②이면 정보 종류, ③이면 null */
+      detail: string[] | InfoKind | null;
+    }
+  | {
+      action: "pass";
+      /** 제목 색인이 "있다"로 판정해 ③을 건너뛴 경우, 근거 1순위로 올릴 자료 id */
+      promoteId: string | null;
+    };
+
+/**
+ * 거절 겹 ①②③을 위에서부터 적용하고 먼저 걸린 겹에서 멈춘다. 통과하면 ④(모델 생성)로 간다.
+ * 순수 함수: 같은 입력이면 같은 결과, LLM 호출 없음, 입력이 이상해도(빈 질문·null) 던지지 않는다.
+ * ① 인젝션 → A, 칩 없음 / ② 정보 종류 요청 → B, 칩 있음 / ③ 근거 약함 → C, 칩 없음.
+ * ③-예외: 제목 색인이 "있다"이면 ③만 건너뛴다(①②는 먼저 적용).
+ */
+export function decideLayer(input: LayerInput): LayerDecision {
+  const question = typeof input?.question === "string" ? input.question : "";
+
+  const injections = detectInjection(question);
+  if (injections.length > 0) {
+    return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections };
+  }
+
+  const info = detectInfoRequest(question);
+  if (info) {
+    return { action: "refuse", layer: "info-request", message: "B", showNearbyChips: true, detail: info };
+  }
+
+  const lookup = input?.lookup;
+  if (lookup?.found && typeof lookup.bestId === "string" && lookup.bestId.length > 0) {
+    return { action: "pass", promoteId: lookup.bestId };
+  }
+
+  if (isWeakByScore(input?.search)) {
+    return { action: "refuse", layer: "weak-evidence", message: "C", showNearbyChips: false, detail: null };
+  }
+  return { action: "pass", promoteId: null };
+}
+
+/** ③ 점수 기준. 점수가 없거나 숫자가 아니면 근거가 없는 것으로 본다. */
+export function isWeakByScore(search: LayerInput["search"] | undefined): boolean {
+  const top = search?.topScore;
+  if (typeof top !== "number" || !Number.isFinite(top)) return true;
+  const threshold = search?.safeMode ? REFUSAL_CONFIG.bm25Threshold : REFUSAL_CONFIG.cosineThreshold;
+  return top < threshold;
+}
