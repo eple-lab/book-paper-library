@@ -149,7 +149,9 @@ export function createChat(
     if (r.safeMode) {
       bubble.appendChild(el("div", { cls: "tag", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
     }
-    stage.textContent = "3/3 생성";
+    // 생성 중임을 알리는 움직이는 점(CSS). 느린 모델에서도 멈춘 것으로 보이지 않게 한다.
+    stage.textContent = "3/3 답변 생성 중";
+    stage.appendChild(el("span", { cls: "dots", attrs: { "aria-hidden": "true" } }));
 
     let completed: { refused: boolean } | null = null;
     try {
