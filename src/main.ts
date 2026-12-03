@@ -4,6 +4,7 @@ import type { ConnectionResult } from "./engines";
 import { createChat } from "./ui/chat";
 import type { QueryEmbedder } from "./embedding";
 import { el } from "./ui/dom";
+import { renderLibrary } from "./ui/library";
 import { createSettingsPanel } from "./ui/settings";
 
 const app = document.getElementById("app");
@@ -15,6 +16,17 @@ const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" }
 const bannerText = el("span");
 banner.append(bannerText, retryBtn);
 const scope = el("p", { cls: "scope", text: "자료를 불러오는 중…" });
+const loadStatus = el("p", { cls: "scope", attrs: { role: "status" }, text: "자료 0/2 불러오는 중" });
+const loadBar = el("progress", { attrs: { max: "2", value: "0", "aria-label": "자료 불러오기 진행률" } });
+const libraryHost = el("div");
+let loadedCount = 0;
+const markLoaded = (what: string, ok: boolean) => {
+  loadedCount += 1;
+  loadBar.value = loadedCount;
+  loadStatus.textContent =
+    loadedCount >= 2 ? `자료 불러오기 완료${ok ? "" : ` (${what} 없음: 안전 모드)`}` : `자료 ${loadedCount}/2 불러오는 중`;
+  if (loadedCount >= 2) loadBar.setAttribute("hidden", "");
+};
 
 function showBanner(text: string | null): void {
   if (!text) {
@@ -69,6 +81,9 @@ app.append(
       text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
     }),
     scope,
+    loadBar,
+    loadStatus,
+    libraryHost,
     el("p", {
       cls: "outside",
       text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
@@ -82,6 +97,8 @@ app.append(
 
 void loadChunks().then(({ chunks, source }) => {
   chat.setChunks(chunks);
+  libraryHost.replaceChildren(renderLibrary(chunks));
+  markLoaded("청크", chunks.length > 0);
   const books = chunks.filter((c) => c.kind === "book").length;
   const papers = chunks.filter((c) => c.kind === "paper").length;
   scope.textContent =
@@ -91,7 +108,10 @@ void loadChunks().then(({ chunks, source }) => {
 });
 
 // 벡터 파일이 없거나 틀리면 null → 안전 모드. 
-void loadVectorstore().then((v) => chat.setStore(v));
+void loadVectorstore().then((v) => {
+  chat.setStore(v);
+  markLoaded("벡터", v !== null);
+});
 
 // 첫 화면에서 기본 설정으로 연결 상태를 한 번 확인한다.
 checkBtn()?.click();
