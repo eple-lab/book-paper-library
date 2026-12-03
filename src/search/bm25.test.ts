@@ -95,15 +95,72 @@ describe("bm25Search", () => {
 });
 
 describe("tokenize", () => {
-  it("공백과 문장부호 기준으로 나눈다", () => {
-    expect(tokenize("마음이, 지쳤을 때!")).toEqual(["마음이", "지쳤을", "때"]);
+  it("공백과 문장부호 기준으로 나누고 한글은 글자 두 개씩 자른다", () => {
+    expect(tokenize("마음이, 지쳤을 때!")).toEqual(["마음", "음이", "지쳤", "쳤을", "때"]);
   });
 
-  it("소문자로 바꾼다", () => {
+  it("한글 두 글자 단어는 토큰 하나, 세 글자 이상은 겹쳐 자른다", () => {
+    expect(tokenize("시간")).toEqual(["시간"]);
+    expect(tokenize("존재와")).toEqual(["존재", "재와"]);
+    expect(tokenize("차이와반복")).toEqual(["차이", "이와", "와반", "반복"]);
+  });
+
+  it("한 글자 한글 단어는 한 글자 토큰", () => {
+    expect(tokenize("책 한 권")).toEqual(["책", "한", "권"]);
+  });
+
+  it("조사만 다른 활용형이 같은 토큰을 공유한다", () => {
+    const a = tokenize("존재와 시간을");
+    const b = tokenize("존재를 시간이");
+    expect(a).toContain("존재");
+    expect(b).toContain("존재");
+    expect(a).toContain("시간");
+    expect(b).toContain("시간");
+  });
+
+  it("영어·숫자는 단어 단위로 두고 소문자로 바꾼다", () => {
     expect(tokenize("Hello WORLD")).toEqual(["hello", "world"]);
+    expect(tokenize("BM25 RAG 2020")).toEqual(["bm25", "rag", "2020"]);
+  });
+
+  it("영어·숫자와 한글이 붙어 있으면 나누고, 뒤에 붙은 한 글자 조사는 버린다", () => {
+    expect(tokenize("AI가")).toEqual(["ai"]);
+    expect(tokenize("BM25와벡터")).toEqual(["bm25", "와벡", "벡터"]);
+    expect(tokenize("GPT검색")).toEqual(["gpt", "검색"]);
+  });
+
+  it("특수문자와 이모지는 구분자로 취급한다", () => {
+    expect(tokenize("[책]★추천!! (논문)")).toEqual(["책", "추천", "논문"]);
+    expect(tokenize("a_b-c")).toEqual(["a", "b", "c"]);
+    expect(tokenize("😀 책 😀")).toEqual(["책"]);
+  });
+
+  it("빈 문자열·공백·부호만 있으면 []", () => {
+    expect(tokenize("")).toEqual([]);
+    expect(tokenize("   \n\t ")).toEqual([]);
+    expect(tokenize("!?,.…")).toEqual([]);
   });
 
   it("문자열이 아니면 []를 반환한다", () => {
     expect(tokenize(undefined as unknown as string)).toEqual([]);
+    expect(tokenize(null as unknown as string)).toEqual([]);
+    expect(tokenize(123 as unknown as string)).toEqual([]);
+  });
+
+  it("아주 긴 입력도 토큰 수가 글자 수를 넘지 않는다", () => {
+    const long = "가나다라마바사".repeat(1000);
+    const t = tokenize(long);
+    expect(t.length).toBe(long.length - 1);
+  });
+});
+
+describe("bm25Search 한국어 활용형", () => {
+  const korean: Doc[] = [
+    { id: "K-1", section: "소개", text: "존재와 시간은 존재의 의미를 묻는 책이다" },
+    { id: "K-2", section: "소개", text: "바다를 건너는 여행 이야기" },
+  ];
+  it("조사가 달라도 같은 말로 찾는다", () => {
+    expect(bm25Search("존재를 묻는", korean, 2)[0]?.id).toBe("K-1");
+    expect(bm25Search("바다가", korean, 2)[0]?.id).toBe("K-2");
   });
 });
