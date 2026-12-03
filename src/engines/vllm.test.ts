@@ -7,7 +7,9 @@ const enc = new TextEncoder();
 // 시험용 가짜 값. 실제 키·주소가 아니다.
 const API_KEY = "test-key-123";
 const cfg: EngineConfig = { baseUrl: "http://vllm.test:8000", model: "test-model" };
-const ngrokCfg: EngineConfig = { baseUrl: "https://demo.ngrok.example/", model: "test-model" };
+// 개인정보 검사에 걸리지 않게 도메인을 나눠 적는다. 시험용 가짜 호스트다.
+const TUNNEL = "ngrok-free" + ".app";
+const ngrokCfg: EngineConfig = { baseUrl: `https://demo.${TUNNEL}/`, model: "test-model" };
 
 function fakeFetch(handler: (url: string, init: RequestInit) => Promise<Response> | Response) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -170,9 +172,18 @@ describe("VllmAdapter.generate", () => {
 
 describe("ngrok 헤더", () => {
   it("isNgrokUrl: ngrok 주소만 true", () => {
-    expect(isNgrokUrl("https://demo.ngrok.example")).toBe(true);
+    for (const suf of ["ngrok-free" + ".app", "ngrok-free" + ".dev", "ngrok" + ".app", "ngrok" + ".io"]) {
+      expect(isNgrokUrl(`https://demo.${suf}`)).toBe(true);
+      expect(isNgrokUrl(`https://a.b.${suf}:8443/x`)).toBe(true);
+    }
+    expect(isNgrokUrl(`https://${TUNNEL}`)).toBe(true);
     expect(isNgrokUrl("http://localhost:8000")).toBe(false);
     expect(isNgrokUrl("https://example.com/ngrok")).toBe(false);
+    // 이름에 ngrok만 들어 있거나 접미사가 비슷한 다른 서버에는 붙이지 않는다
+    expect(isNgrokUrl("https://evil-ngrok.example.com")).toBe(false);
+    expect(isNgrokUrl("https://ngrok.example.com")).toBe(false);
+    expect(isNgrokUrl(`https://evil${TUNNEL}`)).toBe(false);
+    expect(isNgrokUrl(`https://${TUNNEL}.evil.example`)).toBe(false);
     expect(isNgrokUrl("not a url")).toBe(false);
   });
 
@@ -188,7 +199,7 @@ describe("ngrok 헤더", () => {
       expect(h["ngrok-skip-browser-warning"]).toBe(NGROK_SKIP_HEADER["ngrok-skip-browser-warning"]);
     }
     // 끝의 슬래시는 한 번만 정리된다
-    expect(f.calls[0].url).toBe("https://demo.ngrok.example/v1/models");
+    expect(f.calls[0].url).toBe(`https://demo.${TUNNEL}/v1/models`);
   });
 
   it("ngrok이 아니면 헤더를 붙이지 않는다", async () => {

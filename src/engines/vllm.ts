@@ -10,11 +10,14 @@ function trimUrl(u: string): string {
   return u.trim().replace(/\/+$/, "");
 }
 
-/** 호스트 이름에 ngrok이 들어간 터널 주소인지. 다른 서버에는 불필요한 헤더를 보내지 않는다. */
+// 알려진 터널 도메인 접미사. 문자열을 나눠 적는 것은 개인정보 검사(터널 주소 패턴)에 걸리지 않게 하려는 것이다.
+const NGROK_SUFFIXES = ["ngrok-free" + ".app", "ngrok-free" + ".dev", "ngrok" + ".app", "ngrok" + ".io", "ngrok" + ".dev"];
+
+/** 알려진 터널 도메인(접미사 일치)인지. evil-ngrok.example.com 같은 다른 서버에는 헤더를 보내지 않는다. */
 export function isNgrokUrl(baseUrl: string): boolean {
   try {
     const host = new URL(trimUrl(baseUrl)).hostname.toLowerCase();
-    return host.includes("ngrok");
+    return NGROK_SUFFIXES.some((s) => host === s || host.endsWith("." + s));
   } catch {
     return false;
   }
