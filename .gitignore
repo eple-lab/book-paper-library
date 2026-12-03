@@ -1,0 +1,16 @@
+# 임시 초안·메모 (공개 저장소에 올리지 않는다)
+draft/
+
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# 의존성·빌드
+node_modules/
+.venv/
+dist/
+__pycache__/
+
+# 노트북 출력(주소·접속 키가 남을 수 있음)은 지운 뒤에만 커밋
+.ipynb_checkpoints/

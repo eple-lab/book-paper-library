@@ -1,0 +1,26 @@
+[
+  {
+    "id": "BP-001",
+    "kind": "book",
+    "title": "샘플 책 A",
+    "url": "https://example.com/sample/a",
+    "section": "샘플 주제 하나",
+    "text": "이 문장은 화면 시험용 샘플입니다. 지친 마음을 쉬게 하는 조용한 이야기를 다루는 가상의 책이라고 가정합니다."
+  },
+  {
+    "id": "BP-002",
+    "kind": "book",
+    "title": "샘플 책 B",
+    "url": "https://example.com/sample/b",
+    "section": "샘플 주제 둘",
+    "text": "이 문장은 화면 시험용 샘플입니다. 우주와 시간의 구조를 쉬운 말로 풀어 쓰는 가상의 책이라고 가정합니다."
+  },
+  {
+    "id": "BP-003",
+    "kind": "paper",
+    "title": "샘플 논문 C",
+    "url": "https://example.com/sample/c",
+    "section": "샘플 주제 셋",
+    "text": "이 문장은 화면 시험용 샘플입니다. 검색과 생성을 결합하는 방법을 소개하는 가상의 논문이라고 가정합니다."
+  }
+]
