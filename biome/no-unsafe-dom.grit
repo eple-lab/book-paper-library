@@ -1,0 +1,11 @@
+language js
+
+// 화면 출력은 textContent만 쓴다(보안 규칙: XSS 방지). eval류도 금지.
+or {
+  `$el.innerHTML = $v`,
+  `$el.outerHTML = $v`,
+  `$el.insertAdjacentHTML($...)`,
+  `document.write($...)`,
+  `document.writeln($...)`,
+  `new Function($...)`
+} as $x where register_diagnostic(span=$x, message="innerHTML·outerHTML·insertAdjacentHTML·document.write·new Function 금지: 화면에는 textContent를 쓰세요", severity="error")
