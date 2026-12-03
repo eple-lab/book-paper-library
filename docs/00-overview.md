@@ -15,7 +15,7 @@
 | 검색 | 질문 임베딩 + 코사인 유사도와 BM25 하이브리드 검색 |
 | 출력 | 추천 책·논문, 출처 칩, 근거 보기, 판정 배지 |
 | 근거가 약할 때 | 답하지 않고 서재 범위를 안내 (거절) |
-| 생성 엔진 | 설정 화면에서 선택: 로컬 Ollama, vLLM(Colab), Gemini API |
+| 생성 엔진 | 설정 화면에서 선택: 로컬 Ollama, vLLM(ngrok), Gemini API |
 | 배포 | GitHub Pages 정적 앱 |
 | 성격 | 포트폴리오 프로젝트 (저장소 공개) |
 
@@ -72,7 +72,7 @@
 | 엔진 | 연결 방식 | 상태 |
 | --- | --- | --- |
 | Ollama (로컬) | `http://localhost:11434` | 설치 모델: llama3.2 [확인 필요] |
-| vLLM (Colab) | ngrok 주소 + 접속 키 | 노트북 준비됨(대화 전용) |
+| vLLM (ngrok) | ngrok 주소 + 접속 키 | 노트북 준비됨(대화 전용) |
 | Gemini API | 사용자가 키 입력 | 설계 단계 |
 
 임베딩은 브라우저가 `onnx-community/embeddinggemma-300m-ONNX`(768차원)로 계산한다(D13). 모델을 받지 못하면 BM25만으로 동작하는 안전 모드를 둔다.

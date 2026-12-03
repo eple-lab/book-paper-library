@@ -16,7 +16,7 @@ flowchart LR
   VS[("벡터스토어 vectorstore.json")]
   FB[("피드백 저장 위치 [결정 필요]")]
   OL["Ollama localhost:11434"]
-  VL["vLLM on Colab (ngrok + 접속 키)"]
+  VL["vLLM (ngrok + 접속 키)"]
   GM["Gemini API (사용자 키)"]
 
   USER --> UI
