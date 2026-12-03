@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { OllamaAdapter } from "./ollama";
-import { VllmAdapter } from "./vllm";
 import { GeminiAdapter } from "./gemini";
 import { EngineError } from "./types";
 import type { EngineConfig, GenerateRequest } from "./types";
@@ -334,14 +333,8 @@ describe("OllamaAdapter.checkConnection", () => {
   });
 });
 
-describe("미구현 어댑터 (vLLM, Gemini)", () => {
+describe("미구현 어댑터 (Gemini)", () => {
   const cfg: EngineConfig = { baseUrl: "http://localhost:8000", model: "m" };
-
-  it("VllmAdapter: checkConnection은 not-implemented, generate는 reject", async () => {
-    const a = new VllmAdapter(cfg);
-    expect((await a.checkConnection()).code).toBe("not-implemented");
-    await expect(a.generate(req(), () => {})).rejects.toThrow();
-  });
 
   it("GeminiAdapter: checkConnection은 not-implemented, generate는 reject", async () => {
     const a = new GeminiAdapter(cfg);

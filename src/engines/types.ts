@@ -43,6 +43,7 @@ export class EngineError extends Error {
 export const MSG = {
   unreachable: "엔진에 연결하지 못했어요. 엔진이 켜져 있는지, 주소가 맞는지, 허용 설정(OLLAMA_ORIGINS)이 되어 있는지 확인해 주세요.",
   unauthorized: "인증에 실패했어요. 접속 키를 다시 확인해 주세요.",
+  unreachableRemote: "엔진에 연결하지 못했어요. 서버가 켜져 있는지, 주소가 맞는지 확인해 주세요. ngrok 주소는 서버를 다시 켜면 바뀔 수 있어요.",
   embedOnly: "이 모델은 임베딩 전용이라 대화에 쓸 수 없어요. 대화용 모델을 고르세요.",
   modelMissing: "선택한 모델이 엔진에 없어요. 모델 이름을 확인해 주세요.",
   generic: "엔진에서 오류가 났어요. 잠시 뒤 다시 시도해 주세요.",
