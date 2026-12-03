@@ -1,16 +1,20 @@
 import type { Chunk, SearchHit } from "../types";
 import { chunkLabel } from "./chunk-label";
+import { partitionSources } from "./citations";
 import { el, safeHref } from "./dom";
 
-/** 출처 칩 목록. 칩(ID)을 누르면 section·검색 방식·점수·원문 링크가 펼쳐진다. */
-export function renderSources(hits: SearchHit[], chunks: Chunk[]): HTMLElement {
+/**
+ * 출처 칩 목록. 칩(ID)을 누르면 section·검색 방식·점수·원문 링크가 펼쳐진다.
+ * answer가 주어지면 답변이 인용한 [BP-xxx] 자료를 먼저 보이고, 나머지는 "검색됐지만 쓰지 않은 자료"로 따로 묶는다.
+ */
+export function renderSources(hits: SearchHit[], chunks: Chunk[], answer?: string): HTMLElement {
   const byId = new Map(chunks.map((c) => [c.id, c]));
   const wrap = el("div", { cls: "sources" });
   const detail = el("div", { cls: "source-detail", attrs: { hidden: "" } });
   let openId: string | null = null;
 
   const chips: HTMLButtonElement[] = [];
-  for (const h of hits) {
+  const makeChip = (h: SearchHit): HTMLButtonElement => {
     const chunk = byId.get(h.id);
     const chip = el("button", {
       cls: "chip",
@@ -30,7 +34,21 @@ export function renderSources(hits: SearchHit[], chunks: Chunk[]): HTMLElement {
       detail.removeAttribute("hidden");
     });
     chips.push(chip);
-    wrap.appendChild(chip);
+    return chip;
+  };
+
+  if (answer === undefined) {
+    for (const h of hits) wrap.appendChild(makeChip(h));
+  } else {
+    const { cited, unused } = partitionSources(answer, hits);
+    for (const h of cited) wrap.appendChild(makeChip(h));
+    if (unused.length > 0) {
+      const group = el("div", { cls: "sources-unused" }, [
+        el("span", { cls: "sources-label", text: "검색됐지만 쓰지 않은 자료" }),
+        ...unused.map(makeChip),
+      ]);
+      wrap.appendChild(group);
+    }
   }
   wrap.appendChild(detail);
   return wrap;
