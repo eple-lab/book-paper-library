@@ -1,6 +1,6 @@
 import { createAdapter, EngineError } from "../engines";
 import type { Chunk } from "../types";
-import { DEFAULT_DOC_PREFIX, EMBED_MODEL_REPO } from "../embedding";
+import { storeSafeReason } from "../embedding";
 import type { EmbedProgress, QueryEmbedder, Vectorstore } from "../embedding";
 import { REFUSAL_MESSAGE, buildPrompt, retrieve } from "../rag";
 import { el } from "./dom";
@@ -120,9 +120,7 @@ export function createChat(
     let queryVec: number[] | null = null;
     let safeReason = "";
     if (!embedder) safeReason = "임베딩 모듈 없음";
-    else if (!store) safeReason = "벡터 파일 없음";
-    else if (store.model !== EMBED_MODEL_REPO) safeReason = "벡터 파일 모델 불일치";
-    else if (store.docPrefix !== DEFAULT_DOC_PREFIX) safeReason = "벡터 파일 접두어 불일치";
+    else if (!store || storeSafeReason(store)) safeReason = storeSafeReason(store); // 첫 화면 배너와 같은 판정
     else {
       stage.textContent = "1/3 임베딩";
       try {
@@ -147,7 +145,7 @@ export function createChat(
     stage.textContent = "2/3 검색";
     const r = retrieve(question, chunks, { queryVec, vectors: queryVec ? store!.vectors : null });
     if (r.safeMode) {
-      bubble.appendChild(el("div", { cls: "tag", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
+      bubble.appendChild(el("div", { cls: "tag safe", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
     }
     // 생성 중임을 알리는 움직이는 점(CSS). 느린 모델에서도 멈춘 것으로 보이지 않게 한다.
     stage.textContent = "3/3 답변 생성 중";
