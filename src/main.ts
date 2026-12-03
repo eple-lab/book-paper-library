@@ -96,18 +96,22 @@ retryBtn.addEventListener("click", () => checkBtn()?.click());
 app.append(
   el("header", {}, [
     el("h1", { text: "책논서재" }),
-    el("p", {
-      cls: "intro",
-      text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
-    }),
-    scope,
+    // 소개·자료 범위·범위 밖 안내는 기본 접힘(질문 입력창이 바로 보이게). details/summary라 키보드(Enter·Space)로 열고 닫는다.
+    el("details", { cls: "about" }, [
+      el("summary", { text: "이 서재는 어떻게 쓰나요? (소개 · 자료 범위 · 범위 밖)" }),
+      el("p", {
+        cls: "intro",
+        text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
+      }),
+      scope,
+      libraryHost,
+      el("p", {
+        cls: "outside",
+        text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
+      }),
+    ]),
     loadBar,
     loadStatus,
-    libraryHost,
-    el("p", {
-      cls: "outside",
-      text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
-    }),
     statusEl,
   ]),
   banner,
