@@ -56,14 +56,14 @@
 
 | ID | 구분 | 주제 | 청크 | 책·논문 제목 | URL |
 | --- | --- | --- | --- | --- | --- |
-| BP-001 | 책 | 존재와 시간 | 1 | 하이데거 『존재와 시간』 | [조사 중] |
-| BP-002 | 책 | 차이와 반복 | 1 | 들뢰즈 『차이와 반복』 | [조사 중] |
-| BP-003 | 책 | 마음 | 1 | 나쓰메 소세키 『마음』 | [조사 중] |
-| BP-004 | 책 | 희생양 | 1 | 르네 지라르 『희생양』 | [조사 중] |
-| BP-005 | 책 | 물리학 책 | 1 | 카를로 로벨리 『모든 순간의 물리학』 | [조사 중] |
-| BP-006 | 책 | 양자물리 책 | 1 | 카를로 로벨리 『보이는 세상은 실재가 아니다』 | [조사 중] |
-| BP-007 | 책 | AGI 관련 책 | 1 | 닉 보스트롬 『슈퍼인텔리전스』 | [조사 중] |
-| BP-008 | 책 | AGI 관련 책 | 1 | 스튜어트 러셀 『어떻게 인간과 공존하는 인공지능을 만들 것인가』 (원제 Human Compatible) | [조사 중] |
+| BP-001 | 책 | 존재와 시간 | 1 | 하이데거 『존재와 시간』 | https://product.kyobobook.co.kr/detail/S000000702999 |
+| BP-002 | 책 | 차이와 반복 | 1 | 들뢰즈 『차이와 반복』 | https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=476667 |
+| BP-003 | 책 | 마음 | 1 | 나쓰메 소세키 『마음』 | https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=289025035 |
+| BP-004 | 책 | 희생양 | 1 | 르네 지라르 『희생양』 | https://product.kyobobook.co.kr/detail/S000000618706 |
+| BP-005 | 책 | 물리학 책 | 1 | 카를로 로벨리 『모든 순간의 물리학』 | https://ebook-product.kyobobook.co.kr/dig/epd/sam/E000003158804 |
+| BP-006 | 책 | 양자물리 책 | 1 | 카를로 로벨리 『보이는 세상은 실재가 아니다』 | https://ebook-product.kyobobook.co.kr/dig/epd/sam/E000003158904 |
+| BP-007 | 책 | AGI 관련 책 | 1 | 닉 보스트롬 『슈퍼인텔리전스』 | https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000003179951 |
+| BP-008 | 책 | AGI 관련 책 | 1 | 스튜어트 러셀 『어떻게 인간과 공존하는 인공지능을 만들 것인가』 (원제 Human Compatible) | https://ridibooks.com/books/1546000840 |
 | BP-009 | 논문 | AI 논문 | 1 | Attention Is All You Need (arXiv 1706.03762) | https://arxiv.org/abs/1706.03762 |
 | BP-010 | 논문 | AI 논문 | 1 | Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (arXiv 2306.05685) | https://arxiv.org/abs/2306.05685 |
 | BP-011 | 논문 | AI 논문 | 1 | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (arXiv 2005.11401) | https://arxiv.org/abs/2005.11401 |
