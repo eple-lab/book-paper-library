@@ -177,11 +177,11 @@ export function createChat(
             bubble.appendChild(el("div", { cls: "tag", text: "거절: 서재 범위 밖" }));
             completed = { refused: true };
           } else {
-            bubble.appendChild(renderSources(r.hits, r.chunks));
+            bubble.appendChild(renderSources(r.hits, r.chunks, textNode.data));
             completed = { refused: false };
           }
         }
-        if (signal.aborted && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
+        if (signal.aborted && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks, textNode.data));
       }
       if (completed && textNode.data.trim().length > 0) {
         // 판정은 답변 표시를 막지 않는다. 같은 엔진으로 한 번 더 호출한다.
