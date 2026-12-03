@@ -4,7 +4,7 @@ export interface Chunk {
   /** 순수 제목 (저자·역자·출판사 표기 없음), 200자 이하, 빈 문자열 금지 */
   title: string;
   /** 저자 이름 문자열 배열, 1개 이상 50개 이하, 이름 하나당 100자 이하, 빈 문자열 금지 (형식 검사는 isChunk에서 필수 확인) */
-  authors?: string[];
+  authors: string[];
   /** 역자 이름 문자열 배열 (선택), 50개 이하, 이름 하나당 100자 이하, 빈 문자열 금지. kind가 paper면 쓰지 않음 */
   translators?: string[];
   /** 출판사 문자열 (선택), 100자 이하, 빈 문자열 금지. kind가 paper면 쓰지 않음 */

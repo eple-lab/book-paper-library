@@ -4,8 +4,8 @@ import type { Chunk } from "../types";
 import { retrieve } from "./retrieve";
 
 const chunks: Chunk[] = [
-  { id: "BP-001", kind: "book", title: "A", url: "https://example.com/a", section: "마음 휴식", text: "지친 마음 쉬기" },
-  { id: "BP-002", kind: "book", title: "B", url: "https://example.com/b", section: "우주 시간", text: "시간 구조" },
+  { id: "BP-001", kind: "book", title: "A", authors: ["테스트 저자"], url: "https://example.com/a", section: "마음 휴식", text: "지친 마음 쉬기" },
+  { id: "BP-002", kind: "book", title: "B", authors: ["테스트 저자"], url: "https://example.com/b", section: "우주 시간", text: "시간 구조" },
 ];
 const vectors = { "BP-001": [1, 0], "BP-002": [0, 1] };
 
