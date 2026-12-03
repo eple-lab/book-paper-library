@@ -2,6 +2,7 @@ import "./style.css";
 import { loadChunks, loadVectorstore } from "./data";
 import type { ConnectionResult } from "./engines";
 import { createChat } from "./ui/chat";
+import { storeSafeReason } from "./embedding";
 import type { QueryEmbedder, Vectorstore } from "./embedding";
 import { el } from "./ui/dom";
 import { createEvalPanel } from "./ui/eval-panel";
@@ -152,7 +153,8 @@ void loadVectorstore().then((v) => {
   currentStore = v;
   chat.setStore(v);
   markLoaded("벡터", v !== null);
-  if (v === null) safeBanner.removeAttribute("hidden");
+  // 파일이 없거나 모델·접두어가 앱과 다르면 채팅도 안전 모드로 돈다(같은 판정을 쓴다).
+  if (storeSafeReason(v)) safeBanner.removeAttribute("hidden");
 });
 
 // 첫 화면에서 기본 설정으로 연결 상태를 한 번 확인한다.

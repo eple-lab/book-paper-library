@@ -60,6 +60,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tag { margin-top: 6px; font-size: 0.8em; color: var(--muted); }
 .safe-banner, .tag.safe { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--warn); border-left-width: 6px; border-radius: 8px; background: var(--card); color: var(--warn); font-weight: 600; }
 .safe-banner[hidden] { display: none; }
+.dots::after { content: ""; display: inline-block; width: 1.5em; text-align: left; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .dots::after { animation: none; content: "…"; } }
 .tag.warn { color: var(--warn); }
 .tag.bad { color: var(--bad); }
 .composer { display: flex; flex-direction: column; gap: 6px; }
