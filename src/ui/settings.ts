@@ -1,6 +1,7 @@
 import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
 import { INSECURE_KEY_WARNING, shouldWarnInsecureKey } from "../engines/key-safety";
+import { createCheckResult } from "./check-result";
 import { el } from "./dom";
 import { createAutoOpen } from "./ollama-guide";
 
@@ -82,6 +83,10 @@ export function createSettingsPanel(
   const keyWarn = el("p", { cls: "key-warn", attrs: { role: "status" } });
   const checkBtn = el("button", { text: "연결 확인", attrs: { type: "button", id: "check-btn" } });
   const result = el("p", { cls: "check-result", attrs: { role: "status" } });
+  const checkResult = createCheckResult((text, tone) => {
+    result.textContent = text;
+    result.className = tone ? `check-result ${tone}` : "check-result";
+  });
 
   const row = (label: string, input: HTMLElement, hint?: string) =>
     el("label", { cls: "row" }, [
@@ -127,6 +132,7 @@ export function createSettingsPanel(
 
   const invalidate = () => {
     ready = false;
+    checkResult.invalidate(); // 이전 결과 문구("연결되었어요." 등)를 지운다
     sync();
     notify();
   };
@@ -137,22 +143,21 @@ export function createSettingsPanel(
     if (checking) return; // 연타 방지
     checking = true;
     checkBtn.disabled = true;
-    result.textContent = "확인 중…";
     sync();
+    const token = checkResult.start();
     try {
       const r = await createAdapter(state.kind, state.cfg).checkConnection(state.cfg);
+      // 확인하는 사이 설정이 바뀌었으면 이전 설정의 결과이므로 버린다.
+      if (!checkResult.show(token, r.message, r.ok ? "ok" : "bad")) return;
       ready = r.ok;
       const act = autoOpen.onResult(r.ok);
       if (act === "open") setOpen(true);
       else if (act === "close") setOpen(false);
-      result.textContent = r.message;
-      result.className = `check-result ${r.ok ? "ok" : "bad"}`;
       setStatus(r);
     } catch {
+      if (!checkResult.show(token, "연결 확인 중 오류가 났어요.", "bad")) return;
       ready = false;
       if (autoOpen.onResult(false) === "open") setOpen(true);
-      result.textContent = "연결 확인 중 오류가 났어요.";
-      result.className = "check-result bad";
       setStatus(null);
     } finally {
       checking = false;
