@@ -25,7 +25,10 @@ const ALLOWED_HOSTS = new Map([
 ]);
 
 // 줄 단위 예외. 이유를 반드시 적는다.
-const ALLOW_TEXT = [{ text: /HOME:`[/]home[/]web_user`/g, reason: "onnxruntime WASM 가상 홈 폴더(실제 사용자 폴더 아님)" }];
+const ALLOW_TEXT = [
+  { text: /HOME:`[/]home[/]web_user`/g, reason: "onnxruntime WASM 가상 홈 폴더(실제 사용자 폴더 아님)" },
+  { text: /(["'`])ngrok(?:-free)?[.](?:app|dev|io)/g, reason: "vLLM 어댑터의 터널 도메인 접미사 목록(공개된 서비스 도메인, 개인 주소 아님). 따옴표로 감싼 접미사만 허용하며 서브도메인이 붙은 주소는 여전히 걸린다" },
+];
 
 const URL_RE = /\b(?:https?|wss?):\/\/([A-Za-z0-9._-]+(?::\d+)?)/g;
 // 접속 주소처럼 쓰인 IP(:// 나 따옴표 바로 뒤)만 본다. 루프백은 허용.

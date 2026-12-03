@@ -1,5 +1,6 @@
 import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
+import { INSECURE_KEY_WARNING, shouldWarnInsecureKey } from "../engines/key-safety";
 import { el } from "./dom";
 import { createAutoOpen } from "./ollama-guide";
 
@@ -78,6 +79,7 @@ export function createSettingsPanel(
   const baseUrl = mkInput("engine-url", state.cfg.baseUrl);
   const apiKey = mkInput("engine-key", "", "password", 300);
   const model = mkInput("engine-model", state.cfg.model, "text", 100);
+  const keyWarn = el("p", { cls: "key-warn", attrs: { role: "status" } });
   const checkBtn = el("button", { text: "연결 확인", attrs: { type: "button", id: "check-btn" } });
   const result = el("p", { cls: "check-result", attrs: { role: "status" } });
 
@@ -93,6 +95,7 @@ export function createSettingsPanel(
     row("엔진", select),
     row("주소", baseUrl),
     row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
+    keyWarn,
     row("생성 모델 (대화용)", model),
     el("div", { cls: "row" }, [checkBtn]),
     result,
@@ -119,6 +122,7 @@ export function createSettingsPanel(
       model: model.value.trim(),
     };
     save(state);
+    keyWarn.textContent = shouldWarnInsecureKey(state.cfg.baseUrl, !!state.cfg.apiKey) ? INSECURE_KEY_WARNING : "";
   };
 
   const invalidate = () => {
