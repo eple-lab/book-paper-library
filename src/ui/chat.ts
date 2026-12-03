@@ -13,8 +13,8 @@ import { renderSources } from "./sources";
 const JUDGE_TIMEOUT_MS = 90_000;
 let answerSeq = 0;
 
-/** 입력 최대 길이. 넘으면 입력창이 막는다 (검색은 별도로 2000자까지만 쓴다). */
-export const MAX_INPUT = 1000;
+import { MAX_INPUT, checkQuestion } from "./input";
+export { MAX_INPUT };
 
 export interface ChatPanel {
   root: HTMLElement;
@@ -90,12 +90,15 @@ export function createChat(
       hint.textContent = "먼저 엔진 설정에서 '연결 확인'을 눌러 주세요.";
       return;
     }
-    const question = input.value.trim().slice(0, MAX_INPUT);
-    if (question.length === 0) {
+    const checked = checkQuestion(input.value);
+    if (!checked.ok) {
       hint.textContent = "질문을 입력해 주세요.";
+      input.value = checked.reason === "empty" ? "" : input.value;
+      counter.textContent = `${input.value.length}/${MAX_INPUT}`;
       return;
     }
-    hint.textContent = "";
+    const question = checked.text;
+    hint.textContent = checked.truncated ? `질문이 길어 앞 ${MAX_INPUT}자만 사용했어요.` : "";
     busy = true;
     controller = new AbortController();
     const { signal } = controller;
