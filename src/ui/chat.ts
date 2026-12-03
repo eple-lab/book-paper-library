@@ -5,7 +5,13 @@ import type { EmbedProgress, QueryEmbedder, Vectorstore } from "../embedding";
 import { REFUSAL_MESSAGE, buildPrompt, retrieve } from "../rag";
 import { el } from "./dom";
 import type { SettingsPanel } from "./settings";
+import { createFeedbackStore } from "../feedback/store";
+import { createJudgeRunner } from "../judge/judge";
+import { createJudgePanel } from "./judge-panel";
 import { renderSources } from "./sources";
+
+const JUDGE_TIMEOUT_MS = 90_000;
+let answerSeq = 0;
 
 /** 입력 최대 길이. 넘으면 입력창이 막는다 (검색은 별도로 2000자까지만 쓴다). */
 export const MAX_INPUT = 1000;
@@ -36,6 +42,13 @@ export function createChat(
   let store: Vectorstore | null = null;
   let busy = false;
   let controller: AbortController | null = null;
+  let storage: Storage | null = null;
+  try {
+    storage = sessionStorage;
+  } catch {
+    storage = null;
+  }
+  const feedback = createFeedbackStore(storage);
 
   const log = el("div", { cls: "log", attrs: { "aria-live": "polite" } });
   const input = el("textarea", {
@@ -135,10 +148,12 @@ export function createChat(
     }
     stage.textContent = "3/3 생성";
 
+    let completed: { refused: boolean } | null = null;
     try {
       if (r.weak) {
         textNode.data = REFUSAL_MESSAGE;
         bubble.appendChild(el("div", { cls: "tag", text: "거절: 근거 부족" }));
+        completed = { refused: true };
       } else {
         const built = buildPrompt(question, r.chunks);
         if (built.injectionWarnings.length > 0) {
@@ -157,11 +172,30 @@ export function createChat(
           if (textNode.data.trimStart().startsWith("[REFUSAL]")) {
             textNode.data = textNode.data.replace("[REFUSAL]", "").trimStart();
             bubble.appendChild(el("div", { cls: "tag", text: "거절: 서재 범위 밖" }));
+            completed = { refused: true };
           } else {
             bubble.appendChild(renderSources(r.hits, r.chunks));
+            completed = { refused: false };
           }
         }
         if (signal.aborted && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
+      }
+      if (completed && textNode.data.trim().length > 0) {
+        // 판정은 답변 표시를 막지 않는다. 같은 엔진으로 한 번 더 호출한다.
+        const answerId = `a${++answerSeq}`;
+        const { kind, cfg } = settings.get();
+        const runner = createJudgeRunner(createAdapter(kind, cfg));
+        const answer = textNode.data;
+        const refused = completed.refused;
+        const judgeCtl = new AbortController();
+        const timer = setTimeout(() => judgeCtl.abort(), JUDGE_TIMEOUT_MS);
+        const panel = createJudgePanel({
+          answerId,
+          store: feedback,
+          runJudge: () =>
+            runner.run(answerId, { question, answer, chunks: r.chunks, refused }, judgeCtl.signal).finally(() => clearTimeout(timer)),
+        });
+        bubble.appendChild(panel);
       }
     } catch (e) {
       const msg = e instanceof EngineError ? e.message : "답변을 만드는 중 오류가 났어요.";
