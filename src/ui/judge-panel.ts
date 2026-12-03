@@ -1,0 +1,72 @@
+import type { FeedbackStore, Rating } from "../feedback/store";
+import { GROUNDED_LABEL, JudgeError } from "../judge/judge";
+import type { JudgeResult } from "../judge/judge";
+import { el } from "./dom";
+
+export function judgeSummary(r: { rating: Rating | null; judge: JudgeResult | null; judgeError: string | null }): string {
+  const mine = r.rating === "up" ? "좋아요" : r.rating === "down" ? "별로예요" : "평가 없음";
+  const judge = r.judge
+    ? `${GROUNDED_LABEL[r.judge.grounded]} · 거절 판정 ${r.judge.refusalCorrect ? "적절" : "부적절"}`
+    : r.judgeError
+      ? `판정 실패 (${r.judgeError})`
+      : "판정 중";
+  return `내 평가: ${mine} / 판정: ${judge}`;
+}
+
+/**
+ * 답변 아래 판정 배지와 피드백 버튼. 판정은 답변 표시를 막지 않고, 실패해도 답변·출처는 그대로 둔다.
+ * 모든 글은 textContent로만 넣는다.
+ */
+export function createJudgePanel(opts: {
+  answerId: string;
+  store: FeedbackStore;
+  runJudge: () => Promise<JudgeResult>;
+}): HTMLElement {
+  const { answerId, store } = opts;
+  const badge = el("span", { cls: "badge", text: "판정 중…" });
+  const reason = el("small", { cls: "reason" });
+  const summary = el("div", { cls: "tag summary" });
+  const up = el("button", { text: "좋아요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
+  const down = el("button", { text: "별로예요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
+
+  const refresh = () => {
+    const rec = store.get(answerId) ?? { rating: null, judge: null, judgeError: null };
+    up.setAttribute("aria-pressed", String(rec.rating === "up"));
+    down.setAttribute("aria-pressed", String(rec.rating === "down"));
+    summary.textContent = judgeSummary(rec);
+  };
+
+  const rate = (r: Rating) => () => {
+    store.setRating(answerId, r);
+    refresh();
+  };
+  up.addEventListener("click", rate("up"));
+  down.addEventListener("click", rate("down"));
+
+  const root = el("div", { cls: "judge" }, [
+    el("div", { cls: "judge-row" }, [badge, up, down]),
+    reason,
+    summary,
+  ]);
+  refresh();
+
+  opts
+    .runJudge()
+    .then((j) => {
+      store.setJudge(answerId, j);
+      badge.textContent = `${GROUNDED_LABEL[j.grounded]} · 거절 판정 ${j.refusalCorrect ? "적절" : "부적절"}`;
+      badge.className = `badge ${j.grounded}`;
+      reason.textContent = j.reason;
+      refresh();
+    })
+    .catch((e: unknown) => {
+      const msg = e instanceof JudgeError ? e.message : "판정 중 오류가 났어요.";
+      store.setJudgeError(answerId, msg);
+      badge.textContent = "judgeError";
+      badge.className = "badge bad";
+      reason.textContent = msg;
+      refresh();
+    });
+
+  return root;
+}
