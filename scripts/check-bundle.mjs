@@ -24,7 +24,7 @@ const ALLOWED_HOSTS = new Map([
 ]);
 
 // 줄 단위 예외. 이유를 반드시 적는다.
-const ALLOW_LINE = [{ line: /HOME:`\/home\/web_user`/, reason: "onnxruntime WASM 가상 홈 폴더(실제 사용자 폴더 아님)" }];
+const ALLOW_TEXT = [{ text: /HOME:`[/]home[/]web_user`/g, reason: "onnxruntime WASM 가상 홈 폴더(실제 사용자 폴더 아님)" }];
 
 const URL_RE = /\b(?:https?|wss?):\/\/([A-Za-z0-9._-]+(?::\d+)?)/g;
 // 접속 주소처럼 쓰인 IP(:// 나 따옴표 바로 뒤)만 본다. 루프백은 허용.
@@ -49,14 +49,14 @@ const hits = [];
 for (const f of files) {
   const lines = readFileSync(f, "utf8").split(/\r?\n/);
   lines.forEach((line, i) => {
-    const names = ALLOW_LINE.some((a) => a.line.test(line)) ? [] : scanLine(line);
+    const names = scanLine(line, ALLOW_TEXT.map((a) => a.text));
     if (names.length) hits.push(`${f}:${i + 1} [${names.join(", ")}]`);
     if (!CODE_EXT.test(f)) return;
     for (const m of line.matchAll(URL_RE)) {
-      if (!ALLOWED_HOSTS.has(m[1].toLowerCase())) hits.push(`${f}:${i + 1} [허용 목록 밖 주소: ${m[1]}]`);
+      if (!ALLOWED_HOSTS.has(m[1].toLowerCase())) hits.push(`${f}:${i + 1} [허용 목록 밖 주소]`);
     }
     for (const m of line.matchAll(IP_RE)) {
-      if (m[1] !== "127.0.0.1" && m[1] !== "0.0.0.0") hits.push(`${f}:${i + 1} [하드코딩 IP: ${m[1]}]`);
+      if (m[1] !== "127.0.0.1" && m[1] !== "0.0.0.0") hits.push(`${f}:${i + 1} [하드코딩 IP]`);
     }
   });
 }

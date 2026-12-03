@@ -9,12 +9,11 @@ const SKIP_FILE = [/^\.githooks\//, /^package-lock\.json$/];
 // 글자가 아닌 파일(이미지 등)은 건너뛴다.
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|wasm|woff2?|zip|pdf|onnx)$/i;
 
-// 예외: 반드시 이유를 적는다. file 은 경로 정규식, line 은 걸린 줄의 정규식.
-// 예) { file: /^docs\//, line: /user@example\.com/, reason: "문서 예시용 가짜 주소" }
+// 예외: 반드시 이유를 적는다. file 은 경로 정규식, text 는 "빼 줄 부분 문자열"의 정규식(g 필수).
+// 줄 전체가 아니라 맞은 부분만 지우고 검사하므로, 같은 줄의 다른 값은 그대로 걸린다.
+// 예) { file: /^docs\//, text: /user@example[.]com/g, reason: "문서 예시용 가짜 주소" }
 const ALLOW = [
-  { file: /\.(md|ts|json)$/, line: /@(?:example\.com|example\.org)\b/, reason: "RFC 2606 예약 도메인: 예시용 가짜 주소" },
-  { file: /^docs\//, line: /ngr.?ok/i, reason: "문서가 터널 서비스를 설명하는 글(실제 주소 아님)" },
-  { file: /^src\/engines\/vllm\.ts$/, line: /ngr.?ok/i, reason: "터널 경고 페이지 건너뛰기 헤더 이름(주소 아님)" },
+  { file: /[.](md|ts|json)$/, text: /[A-Za-z0-9._%+-]+@example[.](?:com|org)\b/g, reason: "RFC 2606 예약 도메인: 예시용 가짜 주소" },
 ];
 
 const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
@@ -31,9 +30,9 @@ for (const f of files) {
     continue; // 지워졌거나 읽을 수 없는 파일
   }
   text.split(/\r?\n/).forEach((line, i) => {
-    const names = scanLine(line);
+    const strip = ALLOW.filter((a) => a.file.test(f)).map((a) => a.text);
+    const names = scanLine(line, strip);
     if (names.length === 0) return;
-    if (ALLOW.some((a) => a.file.test(f) && a.line.test(line))) return;
     hits.push(`${f}:${i + 1} [${names.join(", ")}]`);
   });
 }
