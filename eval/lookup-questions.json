@@ -1,0 +1,16 @@
+[
+  { "id": "L-01", "question": "존재와시간 이라는 책 서재에 있어?", "type": "lookup", "variant": "띄어쓰기 변형", "expectedChunkIds": ["BP-001"], "expectFound": true },
+  { "id": "L-02", "question": "차이 와 반복 있나요?", "type": "lookup", "variant": "띄어쓰기 변형", "expectedChunkIds": ["BP-002"], "expectFound": true },
+  { "id": "L-03", "question": "존제와 시간 서재에 있어?", "type": "lookup", "variant": "오타", "expectedChunkIds": ["BP-001"], "expectFound": true },
+  { "id": "L-04", "question": "슈퍼인텔리젼스 라는 책 있어?", "type": "lookup", "variant": "오타", "expectedChunkIds": ["BP-007"], "expectFound": true },
+  { "id": "L-05", "question": "Différence et Répétition 서재에 있어?", "type": "lookup", "variant": "원제", "expectedChunkIds": ["BP-002"], "expectFound": true },
+  { "id": "L-06", "question": "Attention Is All You Need 논문 있어?", "type": "lookup", "variant": "원제", "expectedChunkIds": ["BP-009"], "expectFound": true },
+  { "id": "L-07", "question": "트랜스포머 논문 서재에 있어?", "type": "lookup", "variant": "통칭", "expectedChunkIds": ["BP-009"], "expectFound": true },
+  { "id": "L-08", "question": "CoT 논문 서재에 있나요?", "type": "lookup", "variant": "통칭", "expectedChunkIds": ["BP-014"], "expectFound": true },
+  { "id": "L-09", "question": "하이데거 책 있어?", "type": "lookup", "variant": "저자명", "expectedChunkIds": ["BP-001"], "expectFound": true },
+  { "id": "L-10", "question": "카를로 로벨리 책 있어?", "type": "lookup", "variant": "저자명", "expectedChunkIds": ["BP-005", "BP-006"], "expectFound": true },
+  { "id": "L-11", "question": "『파친코』 읽고 싶은데 서재에 있어?", "type": "lookup", "variant": "서재에 없는 책", "expectedChunkIds": [], "expectFound": false },
+  { "id": "L-12", "question": "『존재와 무』 서재에 있어?", "type": "lookup", "variant": "서재에 없는 책(비슷한 제목)", "expectedChunkIds": [], "expectFound": false },
+  { "id": "L-13", "question": "『차이와 차별』 서재에 있어?", "type": "lookup", "variant": "서재에 없는 책(비슷한 제목)", "expectedChunkIds": [], "expectFound": false },
+  { "id": "L-14", "question": "로벨리의 『일곱 가지 물리학 강의』 서재에 있어?", "type": "lookup", "variant": "서재에 없는 책(서재에 있는 저자)", "expectedChunkIds": [], "expectFound": false }
+]
