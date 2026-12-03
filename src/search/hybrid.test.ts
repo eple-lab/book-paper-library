@@ -3,8 +3,8 @@ import { hybridSearch } from "./hybrid";
 import type { Chunk } from "../types";
 
 const chunks: Chunk[] = [
-  { id: "BP-001", kind: "book", title: "t", url: "u", section: "1장", text: "바다 여행 이야기" },
-  { id: "BP-002", kind: "paper", title: "t", url: "u", section: "2장", text: "산 등반 기록" },
+  { id: "BP-001", kind: "book", title: "t", authors: ["테스트 저자"], url: "u", section: "1장", text: "바다 여행 이야기" },
+  { id: "BP-002", kind: "paper", title: "t", authors: ["테스트 저자"], url: "u", section: "2장", text: "산 등반 기록" },
 ];
 
 // 질의 "바다": BM25는 BP-001만 매칭된다.

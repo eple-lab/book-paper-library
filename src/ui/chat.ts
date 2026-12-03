@@ -5,13 +5,13 @@ import type { EmbedProgress, QueryEmbedder, Vectorstore } from "../embedding";
 import { REFUSAL_MESSAGE, buildPrompt, retrieve } from "../rag";
 import { el } from "./dom";
 import type { SettingsPanel } from "./settings";
+import { createAnswerIdGenerator } from "../feedback/answer-id";
 import { createFeedbackStore } from "../feedback/store";
 import { createJudgeRunner } from "../judge/judge";
 import { createJudgePanel } from "./judge-panel";
 import { renderSources } from "./sources";
 
 const JUDGE_TIMEOUT_MS = 90_000;
-let answerSeq = 0;
 
 import { MAX_INPUT, checkQuestion } from "./input";
 export { MAX_INPUT };
@@ -49,6 +49,8 @@ export function createChat(
     storage = null;
   }
   const feedback = createFeedbackStore(storage);
+  // 새로고침해도 이전 기록과 id가 겹치지 않는다(이전 판정·평가가 새 답변에 보이는 문제 방지).
+  const nextAnswerId = createAnswerIdGenerator((id) => feedback.get(id) !== undefined);
 
   const log = el("div", { cls: "log", attrs: { "aria-live": "polite" } });
   const input = el("textarea", {
@@ -185,7 +187,7 @@ export function createChat(
       }
       if (completed && textNode.data.trim().length > 0) {
         // 판정은 답변 표시를 막지 않는다. 같은 엔진으로 한 번 더 호출한다.
-        const answerId = `a${++answerSeq}`;
+        const answerId = nextAnswerId();
         const { kind, cfg } = settings.get();
         const runner = createJudgeRunner(createAdapter(kind, cfg));
         const answer = textNode.data;

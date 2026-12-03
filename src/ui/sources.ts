@@ -1,4 +1,5 @@
 import type { Chunk, SearchHit } from "../types";
+import { chunkLabel } from "./chunk-label";
 import { partitionSources } from "./citations";
 import { el, safeHref } from "./dom";
 
@@ -18,7 +19,7 @@ export function renderSources(hits: SearchHit[], chunks: Chunk[], answer?: strin
     const chip = el("button", {
       cls: "chip",
       text: h.id,
-      attrs: { type: "button", "aria-expanded": "false", title: chunk?.title ?? h.id },
+      attrs: { type: "button", "aria-expanded": "false", title: chunk ? chunkLabel(chunk) : h.id },
     });
     chip.addEventListener("click", () => {
       if (openId === h.id) {
@@ -59,7 +60,7 @@ function detailRows(h: SearchHit, chunk: Chunk | undefined): Node[] {
     ? el("a", { text: href, attrs: { href, target: "_blank", rel: "noopener noreferrer" } })
     : el("span", { text: "(원문 링크 없음)" });
   return [
-    el("strong", { text: `${h.id} · ${chunk?.title ?? ""}` }),
+    el("strong", { text: `${h.id} · ${chunk ? chunkLabel(chunk) : ""}` }),
     el("div", { text: `section: ${h.section}` }),
     el("div", { text: `검색 방식: ${h.method}` }),
     el("div", { text: `점수: ${h.score.toFixed(3)}` }),

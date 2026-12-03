@@ -14,6 +14,7 @@ const chunk = (over: Partial<Chunk> = {}): Chunk => ({
   id: "BP-001",
   kind: "book",
   title: "테스트 책",
+  authors: ["테스트 저자"],
   url: "https://example.com/x",
   section: "1장",
   text: "본문입니다.",

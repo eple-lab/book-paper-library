@@ -11,6 +11,7 @@ const chunk: Chunk = {
   id: "BP-001",
   kind: "book",
   title: "테스트 책",
+  authors: ["테스트 저자"],
   url: "https://example.com/bp-001",
   section: "1장",
   text: "이 책은 존재를 다룬다.",
