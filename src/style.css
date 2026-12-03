@@ -82,3 +82,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .origin-guide .copy-row { display: flex; gap: 8px; align-items: center; }
 .os-guide { margin: 8px 0; }
 .other-os { margin: 8px 0; }
+.library { margin: 8px 0; }
+.library summary { cursor: pointer; }
+.library-list { margin: 6px 0; padding-left: 20px; font-size: 0.9em; }
+.library-list .kind { color: var(--accent); font-weight: 600; }
+progress { width: 100%; max-width: 320px; }

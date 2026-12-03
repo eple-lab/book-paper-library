@@ -79,6 +79,12 @@ export function buildPrompt(question: string, chunks: Chunk[], now: Date = new D
       console.warn(`[인젝션 의심] 청크 ${c.id}: ${pattern}`);
     }
   }
+  for (const pattern of detectInjection(question)) {
+    const entry = { chunkId: "question", pattern, at };
+    warnings.push(entry);
+    injectionLog.push(entry);
+    console.warn(`[인젝션 의심] 질문: ${pattern}`);
+  }
   const materials = chunks.length > 0 ? chunks.map(wrapChunk).join("\n") : "(검색된 자료 없음)";
   const user = `질문 시각: ${formatKst(now)}\n\n[서재 자료]\n${materials}\n\n[질문]\n${question}`;
   return { system: SYSTEM_PROMPT, user, prompt: `${SYSTEM_PROMPT}\n\n${user}`, injectionWarnings: warnings };
