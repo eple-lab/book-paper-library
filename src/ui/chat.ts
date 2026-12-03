@@ -147,7 +147,7 @@ export function createChat(
     stage.textContent = "2/3 검색";
     const r = retrieve(question, chunks, { queryVec, vectors: queryVec ? store!.vectors : null });
     if (r.safeMode) {
-      bubble.appendChild(el("div", { cls: "tag", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
+      bubble.appendChild(el("div", { cls: "tag safe", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
     }
     stage.textContent = "3/3 생성";
 

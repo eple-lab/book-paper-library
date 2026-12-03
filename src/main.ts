@@ -19,6 +19,12 @@ const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" }
 const bannerText = el("span");
 banner.append(bannerText, retryBtn);
 const guideHost = el("div", { cls: "guide-host" });
+// 벡터 파일이 없거나 틀려 키워드(BM25)로만 찾을 때 눈에 띄게 알린다(안전 모드일 때만 보인다).
+const safeBanner = el("div", {
+  cls: "safe-banner",
+  attrs: { role: "status", hidden: "" },
+  text: "안전 모드: 키워드로만 찾는 중이에요. 기분 표현은 잘 못 찾으니 읽고 싶은 주제어를 넣어 보세요.",
+});
 const scope = el("p", { cls: "scope", text: "자료를 불러오는 중…" });
 const loadStatus = el("p", { cls: "scope", attrs: { role: "status" }, text: "자료 0/2 불러오는 중" });
 const loadBar = el("progress", { attrs: { max: "2", value: "0", "aria-label": "자료 불러오기 진행률" } });
@@ -114,6 +120,7 @@ app.append(
     loadStatus,
     statusEl,
   ]),
+  safeBanner,
   banner,
   guideHost,
   settings.root,
@@ -145,6 +152,7 @@ void loadVectorstore().then((v) => {
   currentStore = v;
   chat.setStore(v);
   markLoaded("벡터", v !== null);
+  if (v === null) safeBanner.removeAttribute("hidden");
 });
 
 // 첫 화면에서 기본 설정으로 연결 상태를 한 번 확인한다.

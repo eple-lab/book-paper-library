@@ -58,6 +58,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .msg.user { align-self: flex-end; background: var(--accent); color: var(--bg); }
 .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
 .tag { margin-top: 6px; font-size: 0.8em; color: var(--muted); }
+.safe-banner, .tag.safe { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--warn); border-left-width: 6px; border-radius: 8px; background: var(--card); color: var(--warn); font-weight: 600; }
+.safe-banner[hidden] { display: none; }
 .tag.warn { color: var(--warn); }
 .tag.bad { color: var(--bad); }
 .composer { display: flex; flex-direction: column; gap: 6px; }
