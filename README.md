@@ -49,7 +49,6 @@
 ### 아직 없는 것 / 예정
 
 - vLLM·Gemini 엔진 어댑터 (앱에서는 준비 중 상태; 설계·연결 방식은 `docs/03-architecture.md` 참고)
-- 청크 벡터 정적 파일 `public/data/vectorstore.json` 생성·커밋 (지금은 BM25 안전 모드로 동작 가능)
 - F-10 평가 실행(성능표 생성·저장)
 - `eval/` 루브릭·성능표·실패 사례(평가 질문 세트 `eval/questions.json`은 있음), `scripts/` ONNX 임베딩 기반 벡터스토어 생성 스크립트 재작성(별도 작업 진행 중)
 
