@@ -1,0 +1,97 @@
+import "./style.css";
+import { loadChunks, loadVectorstore } from "./data";
+import type { ConnectionResult } from "./engines";
+import { createChat } from "./ui/chat";
+import type { QueryEmbedder } from "./embedding";
+import { el } from "./ui/dom";
+import { createSettingsPanel } from "./ui/settings";
+
+const app = document.getElementById("app");
+if (!app) throw new Error("#app not found");
+
+const statusEl = el("span", { cls: "status", text: "엔진: 확인 전", attrs: { role: "status" } });
+const banner = el("div", { cls: "banner", attrs: { role: "alert", hidden: "" } });
+const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" } });
+const bannerText = el("span");
+banner.append(bannerText, retryBtn);
+const scope = el("p", { cls: "scope", text: "자료를 불러오는 중…" });
+
+function showBanner(text: string | null): void {
+  if (!text) {
+    banner.setAttribute("hidden", "");
+    return;
+  }
+  bannerText.textContent = text;
+  banner.removeAttribute("hidden");
+}
+
+const settings = createSettingsPanel((r: ConnectionResult | null) => {
+  if (r?.ok) {
+    statusEl.textContent = "엔진: 연결됨";
+    statusEl.className = "status ok";
+    showBanner(null);
+  } else {
+    statusEl.textContent = "엔진: 연결 안 됨";
+    statusEl.className = "status bad";
+    showBanner(r?.message ?? "연결 확인 중 오류가 났어요.");
+  }
+}, () => chat.refresh());
+// 임베딩 모듈은 크므로 첫 질문 때 불러온다(지연 로딩).
+let realEmbedder: QueryEmbedder | null = null;
+const lazyEmbedder: QueryEmbedder = {
+  async embedQuery(q, onProgress) {
+    if (!realEmbedder) {
+      const { BrowserEmbedder } = await import("./embedding/browser");
+      realEmbedder = new BrowserEmbedder();
+    }
+    return realEmbedder.embedQuery(q, onProgress);
+  },
+};
+const chat = createChat(settings, (msg) => {
+  statusEl.textContent = "엔진: 오류";
+  statusEl.className = "status bad";
+  showBanner(msg);
+}, lazyEmbedder);
+settings.onChange(() => {
+  statusEl.textContent = "엔진: 확인 전";
+  statusEl.className = "status";
+  chat.refresh();
+});
+
+const checkBtn = (): HTMLButtonElement | null => settings.root.querySelector<HTMLButtonElement>("#check-btn");
+retryBtn.addEventListener("click", () => checkBtn()?.click());
+
+app.append(
+  el("header", {}, [
+    el("h1", { text: "책논서재" }),
+    el("p", {
+      cls: "intro",
+      text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
+    }),
+    scope,
+    el("p", {
+      cls: "outside",
+      text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
+    }),
+    statusEl,
+  ]),
+  banner,
+  settings.root,
+  chat.root,
+);
+
+void loadChunks().then(({ chunks, source }) => {
+  chat.setChunks(chunks);
+  const books = chunks.filter((c) => c.kind === "book").length;
+  const papers = chunks.filter((c) => c.kind === "paper").length;
+  scope.textContent =
+    source === "chunks.sample.json"
+      ? `자료 범위: 샘플 자료 ${chunks.length}개 (책 ${books}권, 논문 ${papers}편). 실제 서재 자료는 준비 중이에요.`
+      : `자료 범위: 책 ${books}권, 논문 ${papers}편의 요약 자료.`;
+});
+
+// 벡터 파일이 없거나 틀리면 null → 안전 모드. 
+void loadVectorstore().then((v) => chat.setStore(v));
+
+// 첫 화면에서 기본 설정으로 연결 상태를 한 번 확인한다.
+checkBtn()?.click();
