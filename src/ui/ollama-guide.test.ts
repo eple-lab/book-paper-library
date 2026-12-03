@@ -56,9 +56,9 @@ describe("detectOs", () => {
     expect(detectOs(null)).toBe("unknown");
     expect(detectOs({})).toBe("unknown");
     expect(detectOs({ platform: "" })).toBe("unknown");
-    expect(detectOs({ platform: 42 } as any)).toBe("unknown");
-    expect(detectOs({ userAgentData: { platform: 42 } } as any)).toBe("unknown");
-    expect(detectOs({ userAgent: 42 } as any)).toBe("unknown");
+    expect(detectOs({ platform: 42 } as never)).toBe("unknown");
+    expect(detectOs({ userAgentData: { platform: 42 } } as never)).toBe("unknown");
+    expect(detectOs({ userAgent: 42 } as never)).toBe("unknown");
   });
 
   it("Darwin은 mac이다 (darwin 안의 win에 속지 않는다)", () => {
@@ -68,23 +68,23 @@ describe("detectOs", () => {
 
 describe("shouldShowOriginGuide", () => {
   it("연결 불가(unreachable)일 때만 true", () => {
-    expect(shouldShowOriginGuide({ ok: false, code: "unreachable" } as any)).toBe(true);
+    expect(shouldShowOriginGuide({ ok: false, code: "unreachable" } as never)).toBe(true);
   });
 
   it("연결 성공이면 false", () => {
-    expect(shouldShowOriginGuide({ ok: true } as any)).toBe(false);
+    expect(shouldShowOriginGuide({ ok: true } as never)).toBe(false);
   });
 
   it("다른 실패 코드는 false", () => {
     for (const code of ["unauthorized", "model-missing", "embed-only-model", "error", "not-implemented"]) {
-      expect(shouldShowOriginGuide({ ok: false, code } as any)).toBe(false);
+      expect(shouldShowOriginGuide({ ok: false, code } as never)).toBe(false);
     }
   });
 
   it("결과가 없거나 code가 없으면 false", () => {
     expect(shouldShowOriginGuide(null)).toBe(false);
     expect(shouldShowOriginGuide(undefined)).toBe(false);
-    expect(shouldShowOriginGuide({ ok: false } as any)).toBe(false);
+    expect(shouldShowOriginGuide({ ok: false } as never)).toBe(false);
   });
 });
 
