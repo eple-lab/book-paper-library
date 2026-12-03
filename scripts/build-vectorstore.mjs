@@ -1,25 +1,22 @@
-// 청크 JSON을 Ollama로 임베딩해 정적 벡터스토어 파일을 만든다.
-// 사용: node scripts/build-vectorstore.mjs <chunks.json> <out.json> [--model embeddinggemma-2:270m] [--base http://localhost:11434] [--doc-prefix "title: none | text: "]
-// 한국어는 Node가 UTF-8 JSON으로 보낸다(터미널 curl로 직접 보내지 않는다).
+// 청크 JSON을 로컬 ONNX 임베딩 모델(onnx-community/embeddinggemma-300m-ONNX)로 임베딩해
+// 정적 벡터스토어 파일을 만든다. (기존 Ollama 방식에서 재작성)
+// 사용: node scripts/build-vectorstore.mjs   (인자 없음; 모델 폴더는 환경변수 ONNX_MODEL_DIR)
+//   입력: public/data/chunks.json  출력: public/data/vectorstore.json
+//   형태: { model, dimensions, docPrefix, createdAt, items: [{ id, hash, vector }] }
+//   hash = 청크 text의 SHA-256 앞 12자리(청크 변경 확인용), vector = 소수 6자리 반올림.
+//   문서는 DOC_PREFIX + text를 임베딩한다. (docs/03-architecture.md 8장 참고)
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { embed, DOC_PREFIX } from "./embed-lib.mjs";
 
-const args = process.argv.slice(2);
-const pos = args.filter((a, i) => !a.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
-const opt = (name, def) => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : def;
-};
+const MODEL = "onnx-community/embeddinggemma-300m-ONNX";
+const DIMENSIONS = 768;
+const MIN_TEXT_LENGTH = 120;
 
-const [inFile, outFile] = pos;
-if (!inFile || !outFile) {
-  console.error("사용법: node scripts/build-vectorstore.mjs <chunks.json> <out.json> [--model M] [--base URL] [--doc-prefix P]");
-  process.exit(1);
-}
-const model = opt("model", "embeddinggemma-2:270m");
-const base = opt("base", "http://localhost:11434").replace(/\/+$/, "");
-const docPrefix = opt("doc-prefix", "");
+const inFile = "public/data/chunks.json";
+const outFile = "public/data/vectorstore.json";
 
+// --- 입력 검사 (기존 스크립트의 습관 유지) ---
 let chunks;
 try {
   chunks = JSON.parse(readFileSync(inFile, "utf8"));
@@ -33,8 +30,8 @@ if (!Array.isArray(chunks) || chunks.length === 0) {
 }
 const ids = new Set();
 for (const c of chunks) {
-  if (typeof c.id !== "string" || typeof c.text !== "string" || c.text.length < 120) {
-    console.error(`청크 검사 실패: ${c.id ?? "(id 없음)"} — id 문자열과 120자 이상 text가 필요합니다.`);
+  if (typeof c.id !== "string" || typeof c.text !== "string" || c.text.length < MIN_TEXT_LENGTH) {
+    console.error(`청크 검사 실패: ${c.id ?? "(id 없음)"} — id 문자열과 ${MIN_TEXT_LENGTH}자 이상 text가 필요합니다.`);
     process.exit(1);
   }
   if (ids.has(c.id)) {
@@ -44,33 +41,28 @@ for (const c of chunks) {
   ids.add(c.id);
 }
 
-const res = await fetch(`${base}/api/embed`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json; charset=utf-8" },
-  body: JSON.stringify({ model, input: chunks.map((c) => docPrefix + c.text) }),
-});
-if (!res.ok) {
-  console.error(`임베딩 요청 실패: HTTP ${res.status}`);
-  process.exit(1);
-}
-const { embeddings } = await res.json();
-if (!Array.isArray(embeddings) || embeddings.length !== chunks.length) {
-  console.error("응답의 벡터 개수가 청크 개수와 다릅니다.");
-  process.exit(1);
-}
-
-const dimensions = embeddings[0].length;
+// --- 임베딩 ---
 const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
-const store = {
-  model,
-  dimensions,
-  docPrefix,
-  createdAt: new Date().toISOString(),
-  items: chunks.map((c, i) => ({
+const items = [];
+for (const c of chunks) {
+  const vector = round(await embed(DOC_PREFIX + c.text));
+  if (vector.length !== DIMENSIONS) {
+    console.error(`임베딩 차원이 ${DIMENSIONS}이(가) 아닙니다: ${c.id} (${vector.length})`);
+    process.exit(1);
+  }
+  items.push({
     id: c.id,
     hash: createHash("sha256").update(c.text).digest("hex").slice(0, 12),
-    vector: round(embeddings[i]),
-  })),
+    vector,
+  });
+}
+
+const store = {
+  model: MODEL,
+  dimensions: DIMENSIONS,
+  docPrefix: DOC_PREFIX,
+  createdAt: new Date().toISOString(),
+  items,
 };
 writeFileSync(outFile, JSON.stringify(store) + "\n");
-console.log(`완료: ${store.items.length}개, ${dimensions}차원, 모델 ${model} -> ${outFile}`);
+console.log(`완료: ${items.length}개, ${DIMENSIONS}차원, 모델 ${MODEL} -> ${outFile}`);
