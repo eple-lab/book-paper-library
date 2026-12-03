@@ -1,0 +1,149 @@
+import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
+import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
+import { el } from "./dom";
+
+export interface Settings {
+  kind: EngineKind;
+  cfg: EngineConfig;
+}
+
+const KIND_LABEL: Record<EngineKind, string> = {
+  ollama: "Ollama (내 컴퓨터)",
+  vllm: "vLLM (OpenAI 호환, 준비 중)",
+  gemini: "Gemini API (준비 중)",
+};
+
+const STORAGE_KEY = "bpl.settings.v1";
+
+/** 키를 뺀 설정만 sessionStorage에 둔다. 키는 메모리에만 있다. */
+function loadSaved(): Partial<Settings["cfg"]> & { kind?: EngineKind } {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const out: Partial<Settings["cfg"]> & { kind?: EngineKind } = {};
+    if (o.kind === "ollama" || o.kind === "vllm" || o.kind === "gemini") out.kind = o.kind;
+    if (typeof o.baseUrl === "string") out.baseUrl = o.baseUrl.slice(0, 200);
+    if (typeof o.model === "string") out.model = o.model.slice(0, 100);
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function save(s: Settings): void {
+  try {
+    const { baseUrl, model } = s.cfg;
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ kind: s.kind, baseUrl, model }));
+  } catch {
+    /* 저장 불가여도 동작한다 */
+  }
+}
+
+export interface SettingsPanel {
+  root: HTMLElement;
+  get(): Settings;
+  /** 생성 가능 상태(연결 확인 통과 + 대화용 모델)인지 */
+  isReady(): boolean;
+  onChange(fn: () => void): void;
+}
+
+export function createSettingsPanel(
+  setStatus: (r: ConnectionResult | null) => void,
+  afterCheck?: () => void,
+): SettingsPanel {
+  const saved = loadSaved();
+  const state: Settings = {
+    kind: saved.kind ?? "ollama",
+    cfg: {
+      baseUrl: saved.baseUrl ?? OLLAMA_DEFAULTS.baseUrl,
+      model: saved.model ?? OLLAMA_DEFAULTS.model,
+      apiKey: undefined,
+    },
+  };
+  let ready = false;
+  const listeners: (() => void)[] = [];
+  const notify = () => listeners.forEach((f) => f());
+
+  const select = el("select", { attrs: { id: "engine-kind", "aria-label": "엔진 종류" } });
+  (Object.keys(KIND_LABEL) as EngineKind[]).forEach((k) => {
+    const o = el("option", { text: KIND_LABEL[k], attrs: { value: k } });
+    if (k === state.kind) o.selected = true;
+    select.appendChild(o);
+  });
+
+  const mkInput = (id: string, value: string, type = "text", max = 200) =>
+    el("input", { attrs: { id, type, value, maxlength: String(max), autocomplete: "off", spellcheck: "false" } });
+  const baseUrl = mkInput("engine-url", state.cfg.baseUrl);
+  const apiKey = mkInput("engine-key", "", "password", 300);
+  const model = mkInput("engine-model", state.cfg.model, "text", 100);
+  const checkBtn = el("button", { text: "연결 확인", attrs: { type: "button", id: "check-btn" } });
+  const result = el("p", { cls: "check-result", attrs: { role: "status" } });
+
+  const row = (label: string, input: HTMLElement, hint?: string) =>
+    el("label", { cls: "row" }, [
+      el("span", { cls: "label", text: label }),
+      input,
+      hint ? el("small", { text: hint }) : null,
+    ]);
+
+  const details = el("details", { cls: "settings" }, [
+    el("summary", { text: "엔진 설정" }),
+    row("엔진", select),
+    row("주소", baseUrl),
+    row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
+    row("생성 모델 (대화용)", model),
+    el("div", { cls: "row" }, [checkBtn]),
+    result,
+  ]);
+
+  const sync = () => {
+    state.kind = select.value as EngineKind;
+    state.cfg = {
+      baseUrl: baseUrl.value.trim(),
+      apiKey: apiKey.value ? apiKey.value : undefined,
+      model: model.value.trim(),
+    };
+    save(state);
+  };
+
+  const invalidate = () => {
+    ready = false;
+    sync();
+    notify();
+  };
+  [select, baseUrl, apiKey, model].forEach((i) => i.addEventListener("input", invalidate));
+
+  let checking = false;
+  checkBtn.addEventListener("click", async () => {
+    if (checking) return; // 연타 방지
+    checking = true;
+    checkBtn.disabled = true;
+    result.textContent = "확인 중…";
+    sync();
+    try {
+      const r = await createAdapter(state.kind, state.cfg).checkConnection(state.cfg);
+      ready = r.ok;
+      result.textContent = r.message;
+      result.className = `check-result ${r.ok ? "ok" : "bad"}`;
+      setStatus(r);
+    } catch {
+      ready = false;
+      result.textContent = "연결 확인 중 오류가 났어요.";
+      result.className = "check-result bad";
+      setStatus(null);
+    } finally {
+      checking = false;
+      checkBtn.disabled = false;
+      afterCheck?.();
+    }
+  });
+
+  sync();
+  return {
+    root: details,
+    get: () => ({ kind: state.kind, cfg: { ...state.cfg } }),
+    isReady: () => ready,
+    onChange: (fn) => listeners.push(fn),
+  };
+}
