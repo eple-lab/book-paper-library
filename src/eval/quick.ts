@@ -1,6 +1,6 @@
 import type { EvalQuestion } from "./run";
 
-export type EvalMode = "full" | "quick";
+export type EvalMode = "full" | "quick" | "shot";
 
 // 거절 설계 확인용 중점 문항, 고치려면 이 목록만 바꾼다.
 export const QUICK_QUESTION_IDS = [
@@ -28,5 +28,15 @@ export function selectQuestions(all: readonly EvalQuestion[], mode: EvalMode): E
 }
 
 export function modeLabel(mode: EvalMode): string {
+  if (mode === "shot") return "숏 모드";
   return mode === "quick" ? "빠른 모드" : "전체 실행";
+}
+
+/**
+ * 모드에 맞는 질문 목록. 숏 모드는 질문 파일(eval/questions.json)과 별개인 shot 세트(eval/shot-questions.json)를 쓴다.
+ * 전체·빠른 모드는 selectQuestions 그대로다.
+ */
+export function questionsForMode(all: readonly EvalQuestion[], shot: readonly EvalQuestion[], mode: EvalMode): EvalQuestion[] {
+  if (mode === "shot") return [...shot];
+  return selectQuestions(all, mode);
 }

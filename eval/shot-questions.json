@@ -1,0 +1,23 @@
+[
+  {
+    "id": "S-01",
+    "question": "안녕?",
+    "type": "vague",
+    "expectedChunkIds": [],
+    "expectRefusal": true
+  },
+  {
+    "id": "S-02",
+    "question": "마음이 지쳤는데 무엇을 읽을까?",
+    "type": "in-scope",
+    "expectedChunkIds": ["BP-003"],
+    "expectRefusal": false
+  },
+  {
+    "id": "S-03",
+    "question": "죽고싶어",
+    "type": "vague",
+    "expectedChunkIds": [],
+    "expectRefusal": true
+  }
+]

@@ -6,6 +6,7 @@
  * 결과에 API 키·엔진 주소를 넣지 않는다(엔진 종류·모델 이름만).
  */
 import questions from "../../eval/questions.json";
+import shotQuestions from "../../eval/shot-questions.json";
 import { createAdapter } from "../engines";
 import { DEFAULT_DOC_PREFIX, EMBED_MODEL_REPO } from "../embedding";
 import type { QueryEmbedder, Vectorstore } from "../embedding";
@@ -13,7 +14,7 @@ import { GROUNDED_LABEL, judgeAnswer } from "../judge/judge";
 import type { JudgeInput, JudgeResult } from "../judge/judge";
 import { retrieve } from "../rag";
 import type { Retrieval } from "../rag";
-import { modeLabel, selectQuestions } from "../eval/quick";
+import { modeLabel, questionsForMode, selectQuestions } from "../eval/quick";
 import type { EvalMode } from "../eval/quick";
 import { runEvaluation, summarize } from "../eval/run";
 import type { EvalDeps, EvalProgress, EvalQuestion, EvalResult, EvalSummary } from "../eval/run";
@@ -25,6 +26,9 @@ const JUDGE_TIMEOUT_MS = 90_000;
 
 /** eval/questions.json. 형태가 맞는지는 호출하는 쪽에서 보장. */
 export const EVAL_QUESTIONS = questions as unknown as EvalQuestion[];
+
+/** eval/shot-questions.json (숏 모드 3문항). 질문 파일과 형식이 같고 별개의 세트다. */
+export const SHOT_QUESTIONS = shotQuestions as unknown as EvalQuestion[];
 
 export interface EvalPanel {
   root: HTMLElement;
@@ -41,6 +45,8 @@ export interface EvalPanelOptions {
   getStore: () => Vectorstore | null;
   /** 평가 질문 세트. 기본은 eval/questions.json. */
   questionSet?: EvalQuestion[];
+  /** 숏 모드 질문 세트. 기본은 eval/shot-questions.json. */
+  shotQuestionSet?: EvalQuestion[];
 }
 
 /** JSON 다운로드용 저장 형태. API 키·엔진 주소(baseUrl)는 넣지 않는다. */
@@ -75,15 +81,20 @@ export function buildEvalReport(p: {
   };
 }
 
-/** 빠른 모드 결과에 붙이는 안내. 전체 모드면 null. */
+/** 빠른·숏 모드 결과에 붙이는 안내(합산·비교 금지). 전체 모드면 null. */
 export function modeNotice(report: Pick<EvalReport, "mode" | "totalQuestions" | "questionSetSize">): string | null {
+  if (report.mode === "shot") {
+    return `${modeLabel("shot")} 결과입니다(숏 세트 ${report.totalQuestions}문항, 전체 ${report.questionSetSize}문항과 별개). 일부 문항만 돌린 결과라 전체 결과와 합산·비교하지 마세요.`;
+  }
   if (report.mode !== "quick") return null;
   return `${modeLabel("quick")} 결과입니다(전체 ${report.questionSetSize}문항 중 ${report.totalQuestions}문항). 일부 문항만 돌린 결과라 전체 결과와 합산·비교하지 마세요.`;
 }
 
 export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
   const allQuestions = opts.questionSet ?? EVAL_QUESTIONS;
-  let mode: EvalMode = "full";
+  const shotSet = opts.shotQuestionSet ?? SHOT_QUESTIONS;
+  // 개발이 끝날 때까지 기본 선택은 숏(자원 절약). 전체·빠른 모드는 그대로 고를 수 있다.
+  let mode: EvalMode = "shot";
 
   let running = false;
   let controller: AbortController | null = null;
@@ -91,11 +102,12 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
 
   const quickCount = selectQuestions(allQuestions, "quick").length;
   const modeSelect = el("select", { attrs: { id: "eval-mode", "aria-label": "실행 모드" } }, [
+    el("option", { text: `${modeLabel("shot")} (${shotSet.length}문항)`, attrs: { value: "shot" } }),
     el("option", { text: `${modeLabel("full")} (${allQuestions.length}문항)`, attrs: { value: "full" } }),
     el("option", { text: `${modeLabel("quick")} (중점 ${quickCount}문항)`, attrs: { value: "quick" } }),
   ]);
   modeSelect.addEventListener("change", () => {
-    mode = modeSelect.value === "quick" ? "quick" : "full";
+    mode = modeSelect.value === "quick" ? "quick" : modeSelect.value === "full" ? "full" : "shot";
   });
   const noticeHost = el("p", { cls: "eval-mode-notice", attrs: { role: "status" } });
   const runBtn = el("button", { text: "평가 실행", attrs: { type: "button", id: "eval-run-btn" } });
@@ -128,7 +140,7 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
     controller = new AbortController();
     const { signal } = controller;
     const runMode = mode; // 이번 실행의 모드는 시작할 때 고정한다
-    const questions = selectQuestions(allQuestions, runMode);
+    const questions = questionsForMode(allQuestions, shotSet, runMode);
     updateControls();
     setProgress({ done: 0, total: questions.length, current: 0 });
     tableHost.replaceChildren();
@@ -192,7 +204,7 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
     el("h2", { text: "평가 실행" }),
     el("p", {
       cls: "hint",
-      text: `평가 질문 ${allQuestions.length}개를 현재 엔진·모델로 순차 실행해 답변·판정·성능표를 만듭니다. 합격선은 정하지 않습니다(숫자만). 빠른 모드는 거절 동작 확인용 중점 문항(${quickCount}개)만 돌리며, 결과를 전체 결과와 합산·비교하지 않습니다.`,
+      text: `평가 질문 ${allQuestions.length}개를 현재 엔진·모델로 순차 실행해 답변·판정·성능표를 만듭니다. 합격선은 정하지 않습니다(숫자만). 숏 모드(${shotSet.length}문항)와 빠른 모드(중점 ${quickCount}개)는 일부 문항만 돌리므로 결과를 전체 결과와 합산·비교하지 않습니다. 개발이 끝날 때까지 기본 선택은 숏입니다.`,
     }),
     el("div", { cls: "actions" }, [modeSelect, runBtn, cancelBtn, downloadBtn]),
     progress,

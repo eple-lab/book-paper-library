@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EvalResult } from "../eval/run";
 import { QUICK_QUESTION_IDS, selectQuestions } from "../eval/quick";
-import { EVAL_QUESTIONS, buildEvalReport, modeNotice } from "./eval-panel";
+import { EVAL_QUESTIONS, SHOT_QUESTIONS, buildEvalReport, modeNotice } from "./eval-panel";
 
 const engine = { kind: "vllm", model: "test-model" };
 
@@ -78,5 +78,25 @@ describe("modeNotice", () => {
 
   it("취소로 일부만 끝난 빠른 모드도 실제 끝난 수를 보인다", () => {
     expect(modeNotice({ mode: "quick", totalQuestions: 3, questionSetSize: 47 })).toContain("3문항");
+  });
+});
+
+describe("숏 모드 기록·안내", () => {
+  it("SHOT_QUESTIONS는 3문항이다", () => {
+    expect(SHOT_QUESTIONS.map((q) => q.id)).toEqual(["S-01", "S-02", "S-03"]);
+  });
+
+  it("리포트에 mode=shot이 기록되고 전체 질문 수와 별개로 센다", () => {
+    const report = buildEvalReport({ mode: "shot", questionSetSize: EVAL_QUESTIONS.length, engine, results: [] });
+    expect(report.mode).toBe("shot");
+    expect(report.questionSetSize).toBe(EVAL_QUESTIONS.length);
+    expect(JSON.parse(JSON.stringify(report)).mode).toBe("shot");
+  });
+
+  it("숏 결과도 합산·비교 금지 안내를 낸다", () => {
+    const n = modeNotice({ mode: "shot", totalQuestions: 3, questionSetSize: 47 });
+    expect(n).toContain("숏 모드");
+    expect(n).toContain("3문항");
+    expect(n).toContain("합산·비교");
   });
 });
