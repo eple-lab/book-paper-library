@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBackdropClick, isCloseKey, nextFocusIndex, pickOpener } from "./modal-logic";
+import { isBackdropClick, isCloseKey, isTabCandidate, nextFocusIndex, pickOpener } from "./modal-logic";
 
 describe("팝업 결정 로직", () => {
   it("Esc만 닫는 키다", () => {
@@ -38,5 +38,44 @@ describe("팝업 결정 로직", () => {
     expect(pickOpener(null, "A")).toBe("A");
     expect(pickOpener("A", "B")).toBe("A");
     expect(pickOpener(null, null)).toBeNull();
+  });
+});
+
+describe("Tab 후보 판단", () => {
+  const f = (o: Partial<{ rendered: boolean; inClosedDetails: boolean; isOwnSummary: boolean }>) => ({
+    rendered: true,
+    inClosedDetails: false,
+    isOwnSummary: false,
+    ...o,
+  });
+  it("그려지는 보통 요소는 후보", () => {
+    expect(isTabCandidate(f({}))).toBe(true);
+  });
+  it("그려지지 않는 요소는 제외", () => {
+    expect(isTabCandidate(f({ rendered: false }))).toBe(false);
+  });
+  it("닫힌 details 안의 요소는 제외(rect가 있어도)", () => {
+    expect(isTabCandidate(f({ inClosedDetails: true }))).toBe(false);
+  });
+  it("닫힌 details의 summary 자체는 후보로 남긴다", () => {
+    expect(isTabCandidate(f({ inClosedDetails: true, isOwnSummary: true }))).toBe(true);
+  });
+  it("열린 details 안 요소는 후보(닫힌 조상이 없으니 inClosedDetails=false)", () => {
+    expect(isTabCandidate(f({ inClosedDetails: false }))).toBe(true);
+  });
+  it("후보만 세어 래핑한다: 끝 → 처음, 처음 → 끝", () => {
+    // 후보 [✕, 입력들..., summary]이고 닫힌 details 안 요소가 3개 섞여 있었다면 후보 수는 그 3개를 뺀 값
+    const all = [
+      f({}), // ✕
+      f({}), // 엔진 select
+      f({}), // 연결 확인
+      f({ inClosedDetails: true, isOwnSummary: true }), // 개발자용 summary
+      f({ inClosedDetails: true }), // eval-mode
+      f({ inClosedDetails: true }), // eval-run-btn
+    ];
+    const count = all.filter(isTabCandidate).length;
+    expect(count).toBe(4);
+    expect(nextFocusIndex(count, count - 1, false)).toBe(0); // summary에서 Tab → ✕
+    expect(nextFocusIndex(count, 0, true)).toBe(count - 1); // ✕에서 Shift+Tab → summary
   });
 });

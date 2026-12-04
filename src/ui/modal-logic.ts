@@ -10,6 +10,25 @@ export function isBackdropClick(target: unknown, backdrop: unknown): boolean {
   return target !== null && target !== undefined && target === backdrop;
 }
 
+/** Tab 후보 판단에 쓰는 요소의 사실들. */
+export interface TabFacts {
+  /** 화면에 그려지는가(getClientRects가 있는가) */
+  rendered: boolean;
+  /** 가장 가까운 "닫힌 details" 안에 있는가 */
+  inClosedDetails: boolean;
+  /** 그 닫힌 details 자신의 summary인가 */
+  isOwnSummary: boolean;
+}
+
+/**
+ * Tab으로 갈 수 있는 후보인가. 닫힌 details 안의 요소는 rect가 있어도 포커스가 안 되므로 뺀다.
+ * 단 그 details의 summary 자체는 후보로 남긴다(열 수 있어야 하므로). 열린 details 안 요소는 후보.
+ */
+export function isTabCandidate(f: TabFacts): boolean {
+  if (!f.rendered) return false;
+  return !f.inClosedDetails || f.isOwnSummary;
+}
+
 /**
  * Tab 포커스 가두기: 팝업 안 포커스 가능한 요소가 count개일 때, 지금 위치(current, 없으면 -1)에서
  * 다음에 갈 위치. 끝에서 앞으로, 처음에서 뒤로 돌아온다. 요소가 없으면 null(팝업 자체에 둔다).

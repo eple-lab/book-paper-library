@@ -1,5 +1,5 @@
 import { el } from "./dom";
-import { isBackdropClick, isCloseKey, nextFocusIndex, pickOpener } from "./modal-logic";
+import { isBackdropClick, isCloseKey, isTabCandidate, nextFocusIndex, pickOpener } from "./modal-logic";
 
 export interface Modal {
   root: HTMLElement;
@@ -12,6 +12,18 @@ export interface Modal {
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
+
+/** 포커스 후보 요소들. 닫힌 details 안의 요소(summary 제외)와 그려지지 않는 요소는 뺀다. */
+function candidates(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => {
+    const closed = n.closest("details:not([open])");
+    return isTabCandidate({
+      rendered: n.getClientRects().length > 0,
+      inClosedDetails: closed !== null,
+      isOwnSummary: closed !== null && n.tagName === "SUMMARY" && n.parentElement === closed,
+    });
+  });
+}
 
 let seq = 0;
 let backdrop: HTMLElement | null = null;
@@ -38,7 +50,7 @@ function ensureBackdrop(): HTMLElement {
     if (e.key !== "Tab") return;
     const dialog = [...modals].find((m) => m.modal === current)?.dialog;
     if (!dialog) return;
-    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => n.getClientRects().length > 0);
+    const items = candidates(dialog);
     const idx = items.indexOf(document.activeElement as HTMLElement);
     const next = nextFocusIndex(items.length, idx, e.shiftKey);
     e.preventDefault();
@@ -89,9 +101,7 @@ export function createModal(opts: { eyebrow: string; title: string; closeLabel?:
       bd.removeAttribute("hidden");
       dialog.removeAttribute("hidden");
       // 안쪽 첫 요소(✕ 다음의 입력·버튼)로 포커스. 없으면 ✕, 그것도 없으면 팝업 자체.
-      const first = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
-        (n) => n !== closeBtn && n.getClientRects().length > 0,
-      );
+      const first = candidates(dialog).find((n) => n !== closeBtn);
       (first ?? closeBtn).focus();
     },
     close(switching = false) {
