@@ -23,6 +23,16 @@ export function isFirstLineReady(buffer: string, holdChars: number = REFUSAL_CON
   return t.includes("\n") || t.length >= holdChars;
 }
 
+/**
+ * 스트리밍 중 화면에 보일 글. 첫 줄 검사가 끝나기 전(done=false)에는 빈 문자열이라 표식이 새어 나가지 않는다.
+ * 끝났거나 취소됐으면(done=true) 모아 둔 글도 같은 검사를 거쳐 내보낸다. 항상 표식을 지운 글을 돌려준다.
+ */
+export function visibleText(raw: string, done = false, holdChars: number = REFUSAL_CONFIG.firstLineHoldChars): string {
+  if (typeof raw !== "string") return "";
+  if (!done && !isFirstLineReady(raw, holdChars)) return "";
+  return stripMarkers(raw);
+}
+
 /** 첫 줄에 표식이 있는가(꾸밈 기호·대소문자 무시). 줄 안 어디에 있어도 잡는다. */
 export function hasMarkerInFirstLine(text: string): boolean {
   return MARKER_TEST.test(firstLineOf(text));

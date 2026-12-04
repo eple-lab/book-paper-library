@@ -54,6 +54,13 @@ export function renderSources(hits: SearchHit[], chunks: Chunk[], answer?: strin
   return wrap;
 }
 
+/** 검색 방식 표기. 아는 값은 그대로, 모르는 값은 문자열로 바꿔 보여 준다(깨지지 않는다). */
+export function methodLabel(method: unknown): string {
+  if (method === "vector" || method === "bm25") return method;
+  if (method === "title") return "제목 색인";
+  return typeof method === "string" && method.length > 0 ? method.slice(0, 30) : "알 수 없음";
+}
+
 function detailRows(h: SearchHit, chunk: Chunk | undefined): Node[] {
   const href = chunk ? safeHref(chunk.url) : null;
   const link = href
@@ -62,7 +69,7 @@ function detailRows(h: SearchHit, chunk: Chunk | undefined): Node[] {
   return [
     el("strong", { text: `${h.id} · ${chunk ? chunkLabel(chunk) : ""}` }),
     el("div", { text: `section: ${h.section}` }),
-    el("div", { text: `검색 방식: ${h.method}` }),
+    el("div", { text: `검색 방식: ${methodLabel(h.method)}` }),
     el("div", { text: `점수: ${h.score.toFixed(3)}` }),
     el("div", {}, [el("span", { text: "원문: " }), link]),
   ];

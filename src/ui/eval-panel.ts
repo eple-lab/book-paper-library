@@ -230,6 +230,7 @@ function renderSummary(host: HTMLElement, s: EvalSummary): void {
     ["판정 실패 수", String(s.judgeFailureCount)],
     ["판정 성공 수", String(s.judgedCount)],
     ["기대 청크 적중률", pct(s.retrievalHitRate)],
+    ["거절 겹별 수", `인젝션 ${s.refusalLayerCounts.injection} · 정보 요청 ${s.refusalLayerCounts["info-request"]} · 근거 약함 ${s.refusalLayerCounts["weak-evidence"]} · 모델 ${s.refusalLayerCounts.model}`],
   ];
   const table = el("table", { cls: "eval-summary-table" }, [
     el("tbody", {}, rows.map(([k, v]) => el("tr", {}, [el("th", { text: k }), el("td", { text: v })]))),
@@ -239,7 +240,7 @@ function renderSummary(host: HTMLElement, s: EvalSummary): void {
 
 /** 결과 표. 모든 글은 textContent로만 넣는다. */
 function renderResults(host: HTMLElement, results: EvalResult[]): void {
-  const header = ["번호", "id", "유형", "질문", "거절", "정답 거절", "근거", "거절 판정", "청크 적중", "근거 약함", "안전 모드", "판정 실패", "오류", "지연(ms)", "답변"];
+  const header = ["번호", "id", "유형", "질문", "거절", "정답 거절", "근거", "거절 판정", "청크 적중", "거절 겹", "안전 모드", "판정 실패", "오류", "지연(ms)", "답변"];
   const head = el("tr", {}, header.map((h) => el("th", { text: h })));
   const rows = results.map((r, i) => {
     const grounded = r.judge ? GROUNDED_LABEL[r.judge.grounded] : r.judgeFailed ? "판정 실패" : "-";
@@ -254,7 +255,7 @@ function renderResults(host: HTMLElement, results: EvalResult[]): void {
       el("td", { text: grounded }),
       el("td", { text: refusalCorrect }),
       el("td", { text: r.retrievalHit === null ? "-" : r.retrievalHit ? "적중" : "미적중" }),
-      el("td", { text: r.retrievalWeak === null ? "-" : r.retrievalWeak ? "약함" : "-" }),
+      el("td", { text: r.refusalLayer ?? "-" }),
       el("td", { text: r.safeMode === null ? "-" : r.safeMode ? "BM25" : "벡터" }),
       el("td", { text: r.judgeFailed ? (r.judgeError ?? "판정 실패") : "-" }),
       el("td", { text: r.error ?? (r.ok ? "-" : "실패") }),

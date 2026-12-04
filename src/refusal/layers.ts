@@ -25,20 +25,35 @@ export interface LayerInput {
   lookup?: { found: boolean; bestId: string | null } | null;
 }
 
+export type RefuseDecision = {
+  action: "refuse";
+  layer: "injection" | "info-request" | "weak-evidence";
+  message: FixedMessageKey;
+  showNearbyChips: boolean;
+  /** ①이면 걸린 인젝션 패턴 이름들, ②이면 정보 종류, ③이면 null */
+  detail: string[] | InfoKind | null;
+};
+
 export type LayerDecision =
-  | {
-      action: "refuse";
-      layer: "injection" | "info-request" | "weak-evidence";
-      message: FixedMessageKey;
-      showNearbyChips: boolean;
-      /** ①이면 걸린 인젝션 패턴 이름들, ②이면 정보 종류, ③이면 null */
-      detail: string[] | InfoKind | null;
-    }
+  | RefuseDecision
   | {
       action: "pass";
       /** 제목 색인이 "있다"로 판정해 ③을 건너뛴 경우, 근거 1순위로 올릴 자료 id */
       promoteId: string | null;
     };
+
+/**
+ * ① 인젝션 겹만 먼저 판정한다. 검색(임베딩) 앞에서 불러 일찍 끝내려는 용도다.
+ * 걸리면 거절 결정을, 아니면 null을 돌려준다. 이상한 입력(null 등)이어도 던지지 않는다.
+ */
+export function decideInputLayer(question: unknown): RefuseDecision | null {
+  const q = typeof question === "string" ? question : "";
+  const injections = detectInjection(q);
+  if (injections.length > 0) {
+    return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections };
+  }
+  return null;
+}
 
 /**
  * 거절 겹 ①②③을 위에서부터 적용하고 먼저 걸린 겹에서 멈춘다. 통과하면 ④(모델 생성)로 간다.
@@ -49,10 +64,8 @@ export type LayerDecision =
 export function decideLayer(input: LayerInput): LayerDecision {
   const question = typeof input?.question === "string" ? input.question : "";
 
-  const injections = detectInjection(question);
-  if (injections.length > 0) {
-    return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections };
-  }
+  const early = decideInputLayer(question);
+  if (early) return early;
 
   const info = detectInfoRequest(question);
   if (info) {

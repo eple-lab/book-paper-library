@@ -62,7 +62,9 @@ describe("decideLayer ③ 근거 약함", () => {
     expect(decideLayer({ question: "마음", search: bm(REFUSAL_CONFIG.bm25Threshold - 0.001) })).toMatchObject({ action: "refuse", layer: "weak-evidence" });
     expect(decideLayer({ question: "마음", search: bm(REFUSAL_CONFIG.bm25Threshold) })).toEqual({ action: "pass", promoteId: null });
     // 코사인 기준(0.45)은 안전 모드에 적용되지 않는다
-    expect(decideLayer({ question: "마음", search: bm(0.2) })).toEqual({ action: "pass", promoteId: null });
+    expect(decideLayer({ question: "마음", search: bm(REFUSAL_CONFIG.bm25Threshold + 1) })).toEqual({ action: "pass", promoteId: null });
+    // BM25 점수는 정규화되지 않은 값이라, 코사인 기준(0.45)보다 낮은 점수도 BM25 기준 아래면 거절이다
+    expect(decideLayer({ question: "마음", search: bm(0.5) })).toMatchObject({ action: "refuse", layer: "weak-evidence" });
   });
 
   it("점수가 없거나 숫자가 아니면 근거 없음으로 거절한다", () => {

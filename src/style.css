@@ -100,3 +100,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .library-list { margin: 6px 0; padding-left: 20px; font-size: 0.9em; }
 .library-list .kind { color: var(--accent); font-weight: 600; }
 progress { width: 100%; max-width: 320px; }
+
+.reask {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+.reask p {
+  margin: 0.25rem 0 0;
+}
