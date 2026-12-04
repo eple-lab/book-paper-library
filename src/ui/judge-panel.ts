@@ -3,6 +3,19 @@ import { GROUNDED_LABEL, JudgeError } from "../judge/judge";
 import type { JudgeResult } from "../judge/judge";
 import { el } from "./dom";
 
+/** 판정 실패 때 배지에 보이는 글자(영문 식별자 judgeError는 화면에 쓰지 않는다). */
+export const JUDGE_FAILED_BADGE = "판정 실패";
+
+/** "자세히" 접힘 상태 → 버튼 글자와 aria-expanded 값. */
+export function moreView(open: boolean): { label: string; expanded: "true" | "false" } {
+  return { label: open ? "자세히 ▴" : "자세히 ▾", expanded: open ? "true" : "false" };
+}
+
+/** 판정이 실패하면 오류 이유가 바로 보이도록 펼친다. 성공이면 기본 접힘. */
+export function shouldOpenMore(judgeFailed: boolean): boolean {
+  return judgeFailed;
+}
+
 export function judgeSummary(r: { rating: Rating | null; judge: JudgeResult | null; judgeError: string | null }): string {
   const mine = r.rating === "up" ? "좋아요" : r.rating === "down" ? "별로예요" : "평가 없음";
   const judge = r.judge
@@ -37,13 +50,14 @@ export function createJudgePanel(opts: {
     text: "자세히 ▾",
     attrs: { type: "button", "aria-expanded": "false", "aria-controls": moreId },
   });
-  moreBtn.addEventListener("click", () => {
-    const open = moreBtn.getAttribute("aria-expanded") !== "true";
-    moreBtn.setAttribute("aria-expanded", String(open));
-    moreBtn.textContent = open ? "자세히 ▴" : "자세히 ▾";
+  const setMore = (open: boolean) => {
+    const v = moreView(open);
+    moreBtn.setAttribute("aria-expanded", v.expanded);
+    moreBtn.textContent = v.label;
     if (open) more.removeAttribute("hidden");
     else more.setAttribute("hidden", "");
-  });
+  };
+  moreBtn.addEventListener("click", () => setMore(moreBtn.getAttribute("aria-expanded") !== "true"));
   const up = el("button", { text: "좋아요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
   const down = el("button", { text: "별로예요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
 
@@ -84,11 +98,12 @@ export function createJudgePanel(opts: {
     .catch((e: unknown) => {
       const msg = e instanceof JudgeError ? e.message : "판정 중 오류가 났어요.";
       store.setJudgeError(answerId, msg);
-      badge.textContent = "judgeError";
+      badge.textContent = JUDGE_FAILED_BADGE;
       badge.className = "badge bad";
       mismatchBadge.setAttribute("hidden", "");
       inconsistentBadge.setAttribute("hidden", "");
       reason.textContent = msg;
+      setMore(shouldOpenMore(true));
       refresh();
     });
 
