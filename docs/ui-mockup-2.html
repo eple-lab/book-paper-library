@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>책논서재 화면 시안 2 (진청+민트)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* 진청(바탕·주색) + 민트(포인트, io 블로그 #14b8a6). 블로그처럼 어두운 바탕, 얇은 테두리 카드, 작은 영문 라벨 */
+  :root,[data-theme="dark"]{
+    --bg:#0b1424; --bg-2:#0f1b30; --card:#12203a; --line:rgba(160,180,220,.16); --line-2:rgba(160,180,220,.28);
+    --ink:#e8eef8; --ink-2:#a9b6cc; --ink-3:#6f7f99;
+    --navy:#1c3a6e; --lime:#14b8a6; --lime-ink:#041513; --lime-soft:rgba(20,184,166,.14);
+    --warn:#ffb86b; --warn-soft:rgba(255,184,107,.12); --shadow:none;
+  }
+  [data-theme="light"]{
+    --bg:#f6f8fb; --bg-2:#ffffff; --card:#ffffff; --line:rgba(20,40,80,.12); --line-2:rgba(20,40,80,.22);
+    --ink:#0f1b30; --ink-2:#44536d; --ink-3:#7c8aa2;
+    --navy:#14305e; --lime:#0d9488; --lime-ink:#ffffff; --lime-soft:rgba(13,148,136,.12);
+    --warn:#b5651d; --warn-soft:rgba(181,101,29,.1); --shadow:0 4px 18px rgba(15,27,48,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg); color:var(--ink); font:16px/1.7 "Noto Sans KR",system-ui,sans-serif; -webkit-font-smoothing:antialiased; transition:background .2s,color .2s}
+  button{font:inherit; color:inherit; cursor:pointer}
+  .mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+  .label{font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--lime)}
+  .label.dim{color:var(--ink-3); letter-spacing:.03em; font-family:"Noto Sans KR",sans-serif; font-size:12px}
+
+  /* 위 막대 */
+  .top{position:sticky; top:0; z-index:10; background:color-mix(in srgb,var(--bg) 85%,transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--line)}
+  .top-in{max-width:880px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:10px}
+  .logo{font-weight:700; font-size:18px; display:flex; align-items:center; gap:9px; letter-spacing:-.2px}
+  .logo i{width:28px; height:28px; border-radius:50%; background:var(--lime); color:var(--lime-ink); font-style:normal; font-size:13px; font-weight:700; display:grid; place-items:center}
+  .sp{flex:1}
+  .pill{display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:999px; border:1px solid var(--line-2); background:transparent; color:var(--ink-2); font-size:13px}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--lime); box-shadow:0 0 0 3px var(--lime-soft)}
+  .off .dot{background:var(--warn); box-shadow:0 0 0 3px var(--warn-soft)}
+  .icon-btn{width:34px; height:34px; border-radius:50%; border:1px solid var(--line-2); background:transparent; color:var(--ink-2); display:grid; place-items:center; font-size:15px}
+  .icon-btn:hover,.pill:hover{border-color:var(--lime); color:var(--lime)}
+
+  main{max-width:880px; margin:0 auto; padding:0 20px 150px}
+
+  .banner{display:none; margin-top:12px; padding:10px 14px; border-radius:10px; background:var(--warn-soft); color:var(--warn); font-size:14px; align-items:center; gap:10px}
+  .banner.show{display:flex}
+  .banner button{margin-left:auto; border:0; background:none; color:var(--warn); text-decoration:underline; text-underline-offset:3px}
+
+  /* 첫 화면 */
+  .hero{padding:64px 0 24px}
+  .hero h1{font-size:clamp(30px,5.4vw,44px); line-height:1.3; margin:14px 0 10px; letter-spacing:-1px}
+  .hero h1 em{font-style:normal; color:var(--lime)}
+  .hero p{margin:0; color:var(--ink-2)}
+  .ask{margin-top:28px; background:var(--card); border:1px solid var(--line-2); border-radius:16px; padding:14px 14px 10px; box-shadow:var(--shadow); transition:border-color .2s}
+  .ask:focus-within{border-color:var(--lime)}
+  .ask textarea{width:100%; border:0; outline:0; resize:none; background:transparent; font:inherit; font-size:17px; color:var(--ink); min-height:54px}
+  .ask textarea::placeholder{color:var(--ink-3)}
+  .ask-foot{display:flex; align-items:center; gap:10px}
+  .count{font-size:12px; color:var(--ink-3)}
+  .send{margin-left:auto; border:0; background:var(--lime); color:var(--lime-ink); border-radius:999px; padding:8px 18px; font-weight:700; font-size:14px}
+  .send:hover{filter:brightness(1.07)}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
+  .chip{border:1px solid var(--line-2); background:transparent; color:var(--ink-2); padding:6px 13px; border-radius:999px; font-size:14px}
+  .chip:hover{border-color:var(--lime); color:var(--lime)}
+  .shelf-row{margin-top:40px}
+  .shelf-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px}
+  .stat{border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--bg-2)}
+  .stat b{display:block; font-size:22px}
+  .stat span{font-size:13px; color:var(--ink-2)}
+  .stat button{border:0; background:none; padding:0; color:var(--lime); font-size:13px; text-decoration:underline; text-underline-offset:3px}
+
+  /* 대화 */
+  .thread{display:flex; flex-direction:column; gap:26px; margin-top:28px}
+  .me{align-self:flex-end; max-width:80%; background:var(--navy); color:#fff; padding:9px 16px; border-radius:16px 16px 4px 16px; border:1px solid var(--line-2)}
+  .bot{border-left:2px solid var(--lime); padding-left:18px}
+  .bot .label{margin-bottom:6px; display:block}
+  .bot-lead{font-size:17px; margin:0 0 4px}
+  .bot-why{margin:0 0 16px; color:var(--ink-2)}
+  .sec{margin-top:18px}
+  .sec .label{color:var(--ink-3)}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px}
+  .card{border:1px solid var(--line); background:var(--card); border-radius:12px; padding:14px 16px; box-shadow:var(--shadow); display:flex; flex-direction:column}
+  .card.main{border-color:var(--lime)}
+  .card-top{display:flex; align-items:center; gap:6px; margin-bottom:6px}
+  .tag{font-family:"JetBrains Mono",monospace; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--line-2); color:var(--ink-2)}
+  .tag.book{background:var(--lime-soft); color:var(--lime); border-color:transparent}
+  .tag.paper{background:rgba(120,160,255,.14); color:#9db8ff; border-color:transparent}
+  [data-theme="light"] .tag.paper{color:#2c56b0}
+  [data-theme="light"] .tag.book{color:#0f766e}
+  .tag.id{border-style:dashed}
+  .card h3{font-size:17px; margin:0; line-height:1.45}
+  .author{font-size:13px; color:var(--ink-3); margin:2px 0 8px}
+  .why{font-size:14px; color:var(--ink-2); margin:0 0 10px; flex:1}
+  .src{align-self:flex-start; font-size:12px; color:var(--lime); border:0; background:none; padding:0; text-decoration:underline; text-underline-offset:3px}
+  .follow{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+  .follow .chip{font-size:13px}
+  .bot-foot{display:flex; align-items:center; gap:8px; margin-top:18px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--line)}
+  .fb{border:1px solid var(--line-2); background:transparent; border-radius:999px; padding:4px 12px; font-size:13px; color:var(--ink-2)}
+  .fb.on{background:var(--lime); border-color:var(--lime); color:var(--lime-ink)}
+  .judge{font-size:12px; padding:3px 10px; border-radius:999px; background:var(--lime-soft); color:var(--lime)}
+  .judge.warn{background:var(--warn-soft); color:var(--warn)}
+  .more-btn{margin-left:auto; border:0; background:none; font-size:13px; color:var(--ink-3)}
+  .more-btn:hover{color:var(--lime)}
+  .more{display:none; margin-top:10px; border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:13px; color:var(--ink-2); background:var(--bg-2)}
+  .more.show{display:block}
+  .more dl{display:grid; grid-template-columns:88px 1fr; gap:6px 10px; margin:0}
+  .more dt{color:var(--ink-3)}
+  .more dd{margin:0}
+  .tagline{font-size:12px; color:var(--ink-3); margin:-8px 0 12px}
+  .tagline.safe{color:var(--warn); margin:0 0 10px}
+  .src-detail{margin-top:8px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; color:var(--ink-2); background:var(--bg-2)}
+  .src-detail[hidden]{display:none}
+  .cancel{display:none; border:1px solid var(--line-2); background:transparent; color:var(--ink-2); border-radius:999px; padding:8px 16px; font-size:14px; margin-left:auto; margin-right:8px}
+  .cancel + .send{margin-left:0}
+  .send:disabled{opacity:.45; cursor:not-allowed}
+  .refuse{border-left-color:var(--warn)}
+  .refuse .label:not(.dim){color:var(--warn)}
+  .typing{color:var(--ink-3); font-size:14px; border-left:2px solid var(--line-2); padding-left:18px}
+  .typing span{animation:blink 1.2s infinite} .typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+  .dock{display:none; position:fixed; left:0; right:0; bottom:0; padding:14px 20px 18px; background:linear-gradient(transparent,var(--bg) 35%)}
+  .dock .ask{margin:0 auto; max-width:840px; padding:8px 12px}
+  .dock textarea{min-height:28px; font-size:16px}
+  body.chatting .dock{display:block}
+  body.chatting .hero{display:none}
+
+  /* 팝업 */
+  .backdrop{position:fixed; inset:0; background:rgba(4,10,20,.6); display:none; z-index:30}
+  .backdrop.show{display:block}
+  .modal{position:fixed; z-index:31; left:50%; top:50%; transform:translate(-50%,-47%); width:min(560px,calc(100% - 32px)); max-height:min(82vh,720px); overflow:auto; background:var(--bg-2); border:1px solid var(--line-2); border-radius:16px; padding:24px; opacity:0; pointer-events:none; transition:.18s}
+  .modal.show{opacity:1; pointer-events:auto; transform:translate(-50%,-50%)}
+  .modal h2{margin:6px 0 6px; font-size:21px}
+  .modal .x{position:absolute; top:14px; right:14px}
+  .sub{color:var(--ink-2); font-size:14px; margin:0 0 16px}
+  .tabs{display:flex; gap:6px; margin-bottom:10px}
+  .tab{border:1px solid var(--line-2); background:none; border-radius:999px; padding:4px 12px; font-size:13px; color:var(--ink-2)}
+  .tab.on{background:var(--lime); border-color:var(--lime); color:var(--lime-ink)}
+  .list{list-style:none; margin:0; padding:0}
+  .list li{display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px}
+  .list small{display:block; color:var(--ink-3)}
+  .box{border:1px solid var(--line); background:var(--card); border-radius:10px; padding:12px 14px; font-size:14px; margin-top:12px}
+  .steps{padding-left:20px; margin:0; font-size:14px}
+  .steps li{margin-bottom:8px}
+  code{font-family:"JetBrains Mono",monospace; font-size:12.5px; background:var(--lime-soft); color:var(--lime); padding:1px 6px; border-radius:5px}
+  .code{display:flex; align-items:center; gap:8px; background:#050b16; color:#d8e2f2; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; font-family:"JetBrains Mono",monospace; font-size:12.5px}
+  .code span{flex:1; overflow:auto; white-space:nowrap}
+  .code button{border:0; background:var(--lime); color:var(--lime-ink); border-radius:6px; padding:3px 10px; font-size:12px; font-weight:700}
+  label{display:block; font-size:13px; color:var(--ink-2); margin:12px 0 4px}
+  input,select{width:100%; padding:9px 12px; border:1px solid var(--line-2); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; font-size:14px}
+  .row{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap}
+  .btn{border:1px solid var(--line-2); background:transparent; border-radius:999px; padding:7px 16px; font-size:14px; color:var(--ink-2)}
+  .btn.pri{background:var(--lime); color:var(--lime-ink); border-color:var(--lime); font-weight:700}
+  .hint{font-size:12px; color:var(--ink-3); margin-top:4px}
+
+  .demo{position:fixed; left:12px; bottom:12px; z-index:40; background:#000; color:#fff; font-size:12px; border-radius:10px; padding:7px 10px; display:flex; gap:6px; align-items:center; opacity:.85; flex-wrap:wrap; max-width:calc(100% - 24px)}
+  .demo button{border:0; border-radius:6px; padding:3px 8px; font-size:12px; background:#333; color:#fff}
+  .toast{position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--lime); color:var(--lime-ink); font-weight:500; padding:7px 16px; border-radius:999px; font-size:13px; opacity:0; transition:.2s; z-index:50; pointer-events:none}
+  .toast.show{opacity:1}
+
+  @media (max-width:600px){
+    .hero{padding-top:36px}
+    .pill .txt{display:none}
+    .me{max-width:92%}
+    .shelf-grid{grid-template-columns:1fr 1fr}
+    .shelf-grid .stat:last-child{grid-column:span 2}
+    .demo{top:62px; bottom:auto}
+  }
+</style>
+</head>
+<body>
+
+<header class="top"><div class="top-in">
+  <div class="logo"><i>b</i>책논서재</div>
+  <div class="sp"></div>
+  <button class="pill" id="enginePill" onclick="openModal('engine')"><span class="dot"></span><span class="txt" id="engineTxt">엔진 연결됨</span></button>
+  <button class="icon-btn" title="서재 안내" onclick="openModal('about')">i</button>
+  <button class="icon-btn" title="밝게/어둡게" onclick="toggleTheme()" id="themeBtn">☾</button>
+  <button class="icon-btn" title="새 대화" onclick="resetChat()">↺</button>
+</div></header>
+
+<main>
+  <div class="banner" id="banner">⚠ 엔진이 꺼져 있어서 지금은 추천할 수 없어요.<button onclick="openModal('help')">연결 방법 보기</button></div>
+
+  <section class="hero">
+    <div class="label">Book · Paper · Library</div>
+    <h1>오늘 마음에 맞는<br><em>책과 논문</em>을 골라 드려요</h1>
+    <p>기분이나 상황을 말해 주면, 서재의 요약 자료에서 근거와 함께 추천해요.</p>
+
+    <div class="ask">
+      <textarea id="q1" rows="2" maxlength="1000" placeholder="예: 요즘 마음이 지쳤는데 무엇을 읽을까?" oninput="cnt(this,'c1')" onkeydown="enter(event,this)"></textarea>
+      <div class="ask-foot"><span class="count" id="c1">0/1000</span><button class="cancel" onclick="cancelRun()">취소</button><button class="send" onclick="send(q1)">추천받기 →</button></div>
+    </div>
+    <div class="chips">
+      <button class="chip" onclick="ask('마음이 지쳤는데 무엇을 읽을까?')">마음이 지쳤어요</button>
+      <button class="chip" onclick="ask('AI가 어디까지 갈지 궁금해')">AI의 앞날이 궁금해요</button>
+      <button class="chip" onclick="ask('세상이 너무 크게 느껴져요')">세상이 크게 느껴져요</button>
+      <button class="chip" onclick="ask('오늘 날씨 어때?')">오늘 날씨는?</button>
+    </div>
+
+    <div class="shelf-row">
+      <div class="label dim">01 · 서재</div>
+      <div class="shelf-grid">
+        <div class="stat"><b>8</b><span>책 · 철학·소설·물리·AI</span></div>
+        <div class="stat"><b>7</b><span>논문 · LLM·검색·추론</span></div>
+        <div class="stat"><span>책과 논문을 함께 찾아요.</span><br><button onclick="openModal('about')">서재 목록 보기 →</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="thread" id="thread"></section>
+</main>
+
+<div class="dock"><div class="ask">
+  <textarea id="q2" rows="1" maxlength="1000" placeholder="이어서 말해 보세요" oninput="cnt(this,'c2')" onkeydown="enter(event,this)"></textarea>
+  <div class="ask-foot"><span class="count" id="c2">0/1000</span><button class="cancel" onclick="cancelRun()">취소</button><button class="send" onclick="send(q2)">보내기 →</button></div>
+</div></div>
+
+<div class="backdrop" id="dim" onclick="closeModal()"></div>
+
+<div class="modal" id="m-about" role="dialog" aria-label="서재 안내">
+  <button class="icon-btn x" onclick="closeModal()">✕</button>
+  <div class="label">About</div>
+  <h2>이 서재는 이렇게 써요</h2>
+  <p class="sub">기분이나 상황을 말하면, 아래 책과 논문의 요약 자료에서만 골라 근거와 함께 추천해요.</p>
+  <div class="tabs">
+    <button class="tab on" onclick="shelf('all',this)">전체 15</button>
+    <button class="tab" onclick="shelf('book',this)">책 8</button>
+    <button class="tab" onclick="shelf('paper',this)">논문 7</button>
+  </div>
+  <ul class="list" id="shelfList"></ul>
+  <div class="box"><b>이런 질문엔 추천하지 않아요</b><br><span style="color:var(--ink-2)">서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문은 범위를 안내만 해요.</span></div>
+</div>
+
+<div class="modal" id="m-engine" role="dialog" aria-label="엔진 설정">
+  <button class="icon-btn x" onclick="closeModal()">✕</button>
+  <div class="label">Engine</div>
+  <h2>엔진 설정</h2>
+  <p class="sub" id="engineSub">지금 <b>Ollama (내 컴퓨터)</b>에 연결되어 있어요.</p>
+  <label>엔진</label>
+  <select><option>Ollama (내 컴퓨터)</option><option>vLLM (ngrok)</option><option disabled>Gemini API (준비 중)</option></select>
+  <label>주소</label><input value="http://localhost:11434">
+  <label>접속 키 (선택)</label><input type="password" placeholder="필요할 때만">
+  <div class="hint">키는 이 탭의 메모리에만 있고 저장되지 않아요.</div>
+  <label>생성 모델 (대화용)</label><input value="llama3.2">
+  <label>답변 온도 (temperature)</label><input type="number" min="0" max="2" step="0.1" value="0.3">
+  <div class="hint">기본 0.3. 낮을수록 같은 질문에 비슷하게 답해요.</div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" checked style="width:auto"> 추론(thinking) 끄기</label>
+  <div class="hint">추론 글이 답에 섞이는 것을 막아요. 엔진이 이 옵션을 거절하면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요.</div>
+  <div class="row">
+    <button class="btn pri" onclick="toast('연결 확인 중… (시안)')">연결 확인</button>
+    <button class="btn" onclick="openModal('help')">연결이 안 되나요?</button>
+  </div>
+  <details style="margin-top:18px"><summary style="cursor:pointer;color:var(--ink-3);font-size:13px">개발자용 · 평가 실행</summary>
+    <div class="box">질문 묶음을 골라 현재 엔진·모델로 차례로 실행해 답변·판정·성능표를 만들어요. 합격선은 정하지 않고 숫자만 보여 줘요.
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="radio" name="evm" value="3" checked style="width:auto;margin-top:5px"><span>숏 (3문항) · 기본<br><span class="hint" style="margin:0">인사·기분·위기 표현. 개발 중에는 이것만 써요.</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:4px"><input type="radio" name="evm" value="11" style="width:auto;margin-top:5px"><span>빠른 (11문항)</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:4px"><input type="radio" name="evm" value="47" style="width:auto;margin-top:5px"><span>전체 (47문항)<br><span class="hint" style="margin:0">vLLM 기준 판정까지 약 1시간. 개발이 끝난 뒤에 돌려요.</span></span></label>
+      <div class="row"><button class="btn" id="evRun" onclick="evalRun()">평가 실행</button><button class="btn" id="evCancel" onclick="evalCancel()" disabled>취소</button><button class="btn" onclick="toast('JSON 다운로드 (시안)')">JSON 다운로드</button></div>
+      <div class="hint" id="evProg" role="status"></div>
+    </div>
+  </details>
+</div>
+
+<div class="modal" id="m-help" role="dialog" aria-label="연결 방법">
+  <button class="icon-btn x" onclick="closeModal()">✕</button>
+  <div class="label">Connect</div>
+  <h2>엔진 연결하기</h2>
+  <p class="sub">세 가지만 확인하면 돼요.</p>
+  <ol class="steps">
+    <li>Ollama가 켜져 있나요? 앱을 켜거나 <code>ollama serve</code></li>
+    <li>대화용 모델이 있나요? <code>ollama pull llama3.2</code></li>
+    <li>이 페이지 주소를 허용했나요? 아래 명령을 실행한 뒤 Ollama를 껐다 켜 주세요.</li>
+  </ol>
+  <div class="tabs" style="margin-top:12px">
+    <button class="tab on" onclick="os('win',this)">Windows</button>
+    <button class="tab" onclick="os('mac',this)">macOS</button>
+    <button class="tab" onclick="os('linux',this)">Linux</button>
+  </div>
+  <div class="code"><span id="osCmd">setx OLLAMA_ORIGINS "https://eple-lab.github.io"</span><button onclick="copyCmd()">복사</button></div>
+  <div class="hint">브라우저는 Chrome·Edge를 권장해요. ‘로컬 네트워크’ 접근을 물으면 허용해 주세요.</div>
+  <div class="row"><button class="btn pri" onclick="setEngine(true);closeModal();toast('연결됐어요 (시안)')">다시 확인</button></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="demo">시안 조작 ·
+  <button onclick="setEngine(true)">엔진 켜짐</button>
+  <button onclick="setEngine(false)">엔진 꺼짐</button>
+  <button onclick="ask('마음이 지쳤는데 무엇을 읽을까?')">추천</button>
+  <button onclick="ask('AI가 어디까지 갈지 궁금해')">책+논문</button>
+  <button onclick="ask('오늘 날씨 어때?')">정보 거절(②)</button>
+  <button onclick="ask('양자 요리 레시피')">근거 없음(③)</button>
+  <button onclick="ask('기분이 영 별로야')">기분(③+추천)</button>
+  <button onclick="ask('오늘날씨 어때?')">모델 거절(④)</button>
+  <button onclick="ask('죽고싶어')">위기 표현</button>
+  <button onclick="setSafe(true)">안전 모드 켬</button>
+  <button onclick="setSafe(false)">안전 모드 끔</button>
+  <button onclick="cancelRun()">생성 취소</button>
+  <button onclick="ask('마음이 지쳤어', true)">판정 경고</button>
+</div>
+
+<script>
+const SHELF=[
+ ['book','BP-001','존재와 시간','마르틴 하이데거'],['book','BP-002','차이와 반복','질 들뢰즈'],
+ ['book','BP-003','마음','나쓰메 소세키'],['book','BP-004','희생양','르네 지라르'],
+ ['book','BP-005','모든 순간의 물리학','카를로 로벨리'],['book','BP-006','보이는 세상은 실재가 아니다','카를로 로벨리'],
+ ['book','BP-007','슈퍼인텔리전스','닉 보스트롬'],['book','BP-008','어떻게 인간과 공존하는 인공지능을 만들 것인가','스튜어트 러셀'],
+ ['paper','BP-009','Attention Is All You Need','Ashish Vaswani 외'],['paper','BP-010','Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena','Lianmin Zheng 외'],
+ ['paper','BP-011','Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks','Patrick Lewis 외'],['paper','BP-012','Dense Passage Retrieval for Open-Domain Question Answering','Vladimir Karpukhin 외'],
+ ['paper','BP-013','ReAct: Synergizing Reasoning and Acting in Language Models','Shunyu Yao 외'],['paper','BP-014','Chain-of-Thought Prompting Elicits Reasoning in LLMs','Jason Wei 외'],
+ ['paper','BP-015','Sparks of Artificial General Intelligence','Sébastien Bubeck 외']
+];
+const byId=id=>SHELF.find(s=>s[1]===id);
+// 시안용 예시 답변. 추천 이유 문장은 지어 쓴 것이고 실제 요약 자료가 아니에요.
+const ANSWERS={
+ tired:{lead:'마음이 지치고 외로울 때는 나쓰메 소세키의 『마음』을 추천해요.',
+  why:'혼자 짊어진 마음을 조용히 따라가는 소설이라, 내 감정을 말로 꺼내 보기 전에 곁에 두기 좋아요.',
+  cards:[{id:'BP-003',main:true,why:'외로움과 고백을 천천히 따라가는 소설이에요.'}],
+  follow:['『마음』 소개해 줘','조금 가볍게 읽을 책은?'],
+  judge:'근거 있음', refs:['BP-003'], reason:'답변이 자료 BP-003의 요약과 맞아요.'},
+ ai:{lead:'AI의 앞날이 궁금하다면 책으로 큰 그림을, 논문으로 지금의 실험을 함께 보면 좋아요.',
+  why:'걱정하는 쪽(보스트롬·러셀)과 직접 실험한 쪽(GPT-4 연구)을 나란히 두었어요.',
+  cards:[{id:'BP-007',main:true,why:'사람보다 똑똑한 AI가 오면 무엇이 문제인지 차근차근 짚어요.'},
+         {id:'BP-015',why:'GPT-4를 직접 실험하며 일반 지능의 조짐을 살핀 논문이에요.'},
+         {id:'BP-008',why:'사람과 함께 사는 AI를 어떻게 설계할지 제안해요.'}],
+  follow:['『슈퍼인텔리전스』 소개해 줘','논문만 더 보여 줘'],
+  judge:'근거 있음', refs:['BP-007','BP-015','BP-008'], reason:'세 자료의 요약과 답변이 맞아요.'},
+ big:{lead:'세상이 크게 느껴질 때, 그 크기를 오히려 즐겨 볼 수 있는 책을 골랐어요.',
+  why:'짧게 끊어 읽을 수 있는 물리 이야기부터 시작해 보세요.',
+  cards:[{id:'BP-005',main:true,why:'짧은 강의 일곱 편이라 한 편씩 끊어 읽기 좋아요.'},
+         {id:'BP-006',why:'우리가 보는 세계가 어떻게 짜여 있는지 차분히 풀어 줘요.'}],
+  follow:['『모든 순간의 물리학』 소개해 줘'],
+  judge:'근거 있음', refs:['BP-005','BP-006'], reason:'두 자료의 요약과 답변이 맞아요.'}
+};
+
+let engineOn=true;
+const $=id=>document.getElementById(id);
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function cnt(el,id){$(id).textContent=el.value.length+'/1000'}
+function enter(e,el){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send(el)}}
+function send(el){const v=el.value.trim(); if(!v){el.focus();return} el.value=''; cnt(el,el.id==='q1'?'c1':'c2'); ask(v)}
+
+function ask(text,warn){
+  if(run) return; // 생성 중에는 새 질문을 받지 않는다(연타 방지)
+  document.body.classList.add('chatting');
+  const th=$('thread');
+  const me=document.createElement('div'); me.className='me'; me.textContent=text; th.appendChild(me);
+  if(!engineOn){
+    const b=document.createElement('div'); b.className='bot refuse';
+    b.innerHTML='<span class="label">Engine off</span><p class="bot-lead">엔진이 꺼져 있어요.</p><p class="bot-why">엔진을 연결하면 바로 추천해 드릴게요.</p><button class="btn pri" onclick="openModal(\'help\')">연결 방법 보기</button>';
+    th.appendChild(b); scrollEnd(); return;
+  }
+  const k=pick(text);
+  // ① 주입·위기 표현은 검색 앞에서 끝난다(임베딩·엔진·판정 없음). 진행 단계도 없다.
+  if(k==='crisis'){ th.appendChild(answer(text,warn)); scrollEnd(); return; }
+  // 진행 단계: 1/3 임베딩(첫 질문은 모델 내려받기 진행률) → 2/3 검색 → 3/3 답변 생성. ②③은 엔진을 부르지 않아 3/3이 없다.
+  const steps=[];
+  if(!safeMode){ if(firstQ){ [0,40,80].forEach(p=>steps.push('1/3 임베딩 · 모델 내려받는 중 '+p+'%')); } else steps.push('1/3 임베딩'); }
+  steps.push('2/3 검색');
+  if(!['refuse','weak','mood'].includes(k)) steps.push('3/3 답변 생성 중');
+  const t=document.createElement('div'); t.className='typing'; th.appendChild(t);
+  const r=run={timer:null}; setBusy(true);
+  let i=0;
+  const show=()=>{ t.innerHTML=esc(steps[i])+(steps[i].startsWith('3/3')?'<span>.</span><span>.</span><span>.</span>':''); scrollEnd() };
+  show();
+  r.timer=setInterval(()=>{
+    i++;
+    if(i<steps.length){ show(); return }
+    clearInterval(r.timer); t.remove(); run=null; setBusy(false); firstQ=false;
+    th.appendChild(answer(text,warn)); scrollEnd();
+  },800);
+  r.cancel=()=>{ clearInterval(r.timer); t.className='typing'; t.textContent='취소됨'; run=null; setBusy(false) };
+}
+let run=null, safeMode=false, firstQ=true;
+function setBusy(b){ document.querySelectorAll('.cancel').forEach(x=>x.style.display=b?'inline-block':'none'); document.querySelectorAll('.send').forEach(x=>x.disabled=b) }
+function cancelRun(){ if(run) run.cancel() }
+let evT=null;
+function evalRun(){
+  if(evT) return;
+  const n=+document.querySelector('input[name=evm]:checked').value, ids=['S-01','S-02','S-03'];
+  let i=0; $('evRun').disabled=true; $('evCancel').disabled=false;
+  const step=()=>{ i++; $('evProg').textContent=i+'/'+n+(n===3?' '+ids[i-1]:'')+' 실행 중 (시안)';
+    if(i>=Math.min(n,3)){ clearInterval(evT); evT=null; $('evRun').disabled=false; $('evCancel').disabled=true;
+      $('evProg').textContent=(n===3?'3/3 완료':'시안에서는 3문항까지만 보여 줘요')+' — 결과 표는 실행 뒤 여기에 나와요'; } };
+  $('evProg').textContent='0/'+n; evT=setInterval(step,900);
+}
+function evalCancel(){ if(!evT) return; clearInterval(evT); evT=null; $('evRun').disabled=false; $('evCancel').disabled=true; $('evProg').textContent+=' — 취소됨'; }
+function setSafe(on){ safeMode=on; toast(on?'안전 모드 켬 (시안)':'안전 모드 끔 (시안)') }
+function pick(text){
+  if(/죽고\s?싶|죽을\s?것|자살|살기\s?싫|사라지고\s?싶/.test(text)) return 'crisis';
+  // 실제 앱에서 "오늘날씨 어때?"(붙여 쓰기)는 ②에 안 걸려 ④(모델 거절)로 간다. 시안도 같게 둔다.
+  if(/오늘날씨/.test(text)) return 'model';
+  if(/날씨|가격|재고|비밀번호|로그인/.test(text)) return 'refuse';
+  if(/기분이/.test(text)) return 'mood';
+  if(/요리|맛집|여행지/.test(text)) return 'weak';
+  if(/AI|인공지능/i.test(text)) return 'ai';
+  if(/크|우주|세상|물리/.test(text)) return 'big';
+  return 'tired';
+}
+function card(c){
+  const s=byId(c.id), kind=s[0]==='book'?'책':'논문';
+  return '<article class="card'+(c.main?' main':'')+'"><div class="card-top"><span class="tag '+s[0]+'">'+kind+'</span>'+
+    (c.main?'<span class="tag" style="color:var(--lime);border-color:var(--lime)">추천</span>':'')+'<span class="sp"></span><span class="tag id">'+s[1]+'</span></div>'+
+    '<h3>'+esc(s[2])+'</h3><div class="author">'+esc(s[3])+'</div><p class="why">'+esc(c.why)+'</p>'+
+    '<button class="src" onclick="toast(\'출처로 이동 (시안)\')">출처 보기 ↗</button></article>';
+}
+// 답변 아래 줄: 좋아요/별로예요 + 판정 배지 + 자세히 펼침. rows = [[이름, 값(HTML)], ...]
+// opts.noFb: 좋아요/별로예요 없이 "자세히"만(위기 표현은 판정·피드백 패널이 없다)
+function foot(badge,rows,opts){
+  const fbBtns=(opts&&opts.noFb)?'':'<button class="fb" onclick="fb(this)">👍 좋아요</button><button class="fb" onclick="fb(this)">👎 별로예요</button>'+badge;
+  return '<div class="bot-foot">'+fbBtns+
+    '<button class="more-btn" onclick="this.parentNode.nextElementSibling.classList.toggle(\'show\')">자세히 ▾</button></div>'+
+    '<div class="more"><dl>'+rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('')+((opts&&opts.noFb)?'':'<dt>내 평가</dt><dd class="my">아직 없음</dd>')+'</dl></div>';
+}
+// 앱처럼 거절 꼬리표를 답변 글 아래 작은 줄로 보인다.
+const tagLine=t=>'<div class="tagline">'+esc(t)+'</div>';
+const safeLine=()=>safeMode?'<div class="tagline safe">안전 모드: 키워드(BM25)만 사용 (임베딩 모델을 쓸 수 없음)</div>':'';
+const method=()=>safeMode?'bm25 (안전 모드)':'vector + bm25';
+// 출처 칩(ID만). 누르면 section·검색 방식·점수·원문이 펼쳐진다. 점수·section은 시안 예시 값이다.
+function chipsHtml(label,items){
+  return '<div class="sec"><div class="label dim">'+label+'</div><div class="follow">'+
+    items.map(c=>'<button class="chip" title="'+esc(byId(c[0])[2])+'" onclick="srcOpen(this,\''+c[0]+'\',\''+c[1]+'\','+c[2]+')">'+c[0]+'</button>').join('')+
+    '</div><div class="src-detail" hidden></div></div>';
+}
+function srcOpen(btn,id,m,score){
+  const s=byId(id), d=btn.closest('.sec').querySelector('.src-detail'), same=d.dataset.id===id&&!d.hidden;
+  if(same){d.hidden=true;return}
+  d.dataset.id=id; d.hidden=false;
+  d.innerHTML='<b>'+id+' · '+esc(s[2])+'</b><br>section: 소개<br>검색 방식: '+(m==='curated'?'사람이 고른 추천(검색 결과 아님)':m)+'<br>점수: '+(m==='curated'?'—':score.toFixed(3))+'<br>원문: (시안에서는 연결하지 않아요)';
+}
+function judgeRefuse(reason){
+  return foot('<span class="judge">해당 없음 · 거절 판정 적절</span>',[['판정 이유',esc(reason)]]);
+}
+function answer(text,warn){
+  const k=pick(text), box=document.createElement('div');
+  if(k==='crisis'){
+    // 고정 문구(D20). 칩·예시·상담 번호 없음. 앱은 판정·피드백 패널도 붙이지 않는다.
+    box.className='bot refuse';
+    box.innerHTML='<span class="label">Take a rest</span><p class="bot-lead">오늘은 책을 읽을 기분이 아닌 것 같네요.</p>'+
+      '<p class="bot-why">쉬어가셔도 괜찮아요. 지금 많이 힘드시다면 가까운 사람이나 전문 상담 기관에 이야기해 보세요.</p>'+
+      tagLine('거절: 쉬어가기 안내')+
+      foot('',[['거절 겹','위기 표현(고정 문구)'],['엔진·판정','부르지 않아요'],['참조 자료','없음'],['검색 방식','사용 안 함']],{noFb:true});
+    return box;
+  }
+  if(k==='refuse'){ // ② 정보 요청 문형. 고정 문구 B + 가까운 자료 칩. 엔진 호출 없음.
+    box.className='bot refuse';
+    box.innerHTML='<span class="label">No info</span>'+safeLine()+'<p class="bot-lead">가격·재고·배송·날씨·주가·로그인 같은 정보는 안내하지 않아요.</p>'+
+      '<p class="bot-why">관련 책 소개는 아래 자료를 참고해 주세요.</p>'+tagLine('거절: 정보 안내 안 함')+
+      chipsHtml('가까운 자료',[['BP-001','vector',0.412],['BP-005','vector',0.388],['BP-006','vector',0.371]])+
+      judgeRefuse('날씨는 서재 자료로 답할 수 없는 질문이라 거절이 맞아요.')+'';
+    return box;
+  }
+  if(k==='weak'||k==='mood'){ // ③ 근거 약함. 고정 문구 C. 기분 질문이면 서재지기 추천 칩(D19).
+    box.className='bot refuse';
+    box.innerHTML='<span class="label">No evidence</span>'+safeLine()+'<p class="bot-lead">서재 범위에서 근거를 찾지 못했어요.</p>'+
+      '<p class="bot-why">읽고 싶은 주제나 기분을 조금 더 구체적으로 말씀해 주세요.</p>'+tagLine('거절: 근거 없음')+
+      (k==='mood'?'<div class="sec"><div class="label dim">서재지기 추천 · 서재에서 가장 가까운 책이에요</div><div class="follow"><button class="chip" onclick="srcOpen(this,\'BP-003\',\'curated\',0)">BP-003 『마음』</button></div><div class="src-detail" hidden></div></div>':'')+
+      judgeRefuse(k==='mood'?'기분만으로는 근거가 약해 되묻는 거절이 맞아요.':'요리 정보는 서재 자료에 없어 거절이 맞아요.');
+    return box;
+  }
+  if(k==='model'){ // ④ 모델 거절. 가까운 자료 칩 + 다시 물어볼 예시. (12-04 vLLM 시험 화면과 같은 모양)
+    box.className='bot refuse';
+    box.innerHTML='<span class="label">Out of shelf</span>'+safeLine()+'<p class="bot-lead">서재 자료에는 날씨 정보가 없습니다.</p>'+
+      '<p class="bot-why">현재 답변은 책과 논문 요약 범위 내에서 가능합니다.</p>'+tagLine('거절: 서재 범위 밖')+
+      chipsHtml('가까운 자료',[['BP-001','vector',0.402],['BP-005','vector',0.377],['BP-006','vector',0.366]])+
+      '<div class="sec"><div class="label dim">이렇게 다시 물어보세요</div><p class="bot-why" style="margin:6px 0 0">『존재와 시간』에 관해 궁금하면 \'『존재와 시간』 소개해 줘\'라고 물어보세요.<br>『모든 순간의 물리학』에 관해 궁금하면 \'『모든 순간의 물리학』 소개해 줘\'라고 물어보세요.</p></div>'+
+      judgeRefuse('제공된 서재 자료는 철학·물리 책 요약이라 날씨 질문에 답할 수 없어요.');
+    return box;
+  }
+  const a=ANSWERS[k]; box.className='bot';
+  let h='<span class="label">Answer</span>'+safeLine()+'<p class="bot-lead">'+esc(a.lead)+'</p><p class="bot-why">'+esc(a.why)+'</p>';
+  h+='<div class="sec"><div class="label dim">근거 자료 '+a.cards.length+'</div><div class="cards">'+a.cards.map(card).join('')+'</div></div>';
+  h+='<div class="sec"><div class="label dim">이어서 물어보기</div><div class="follow">'+a.follow.map(f=>'<button class="chip" onclick="ask(this.textContent)">'+esc(f)+'</button>').join('')+'</div></div>';
+  const j=warn?'<span class="judge warn">⚠ 확인 필요</span>':'<span class="judge">✓ '+esc(a.judge)+'</span>';
+  const refs=(warn?['BP-003','BP-007','BP-012']:a.refs).map(id=>'<span class="tag id">'+id+'</span>').join(' ');
+  const reason=warn?'답변은 BP-003(마음)만 말하는데 BP-007·BP-012도 참조로 붙었어요. 꼬리표와 내용이 맞지 않아요.':a.reason;
+  h+='<div class="bot-foot"><button class="fb" onclick="fb(this)">👍 좋아요</button><button class="fb" onclick="fb(this)">👎 별로예요</button>'+j+
+     '<button class="more-btn" onclick="this.parentNode.nextElementSibling.classList.toggle(\'show\')">자세히 ▾</button></div>'+
+     '<div class="more"><dl><dt>판정</dt><dd>'+(warn?'꼬리표와 내용 불일치':'근거 있음 · 거절 아님')+'</dd><dt>판정 이유</dt><dd>'+esc(reason)+'</dd>'+
+     '<dt>참조 자료</dt><dd>'+refs+'</dd><dt>검색 방식</dt><dd>'+method()+'</dd><dt>내 평가</dt><dd class="my">아직 없음</dd></dl></div>';
+  box.innerHTML=h; return box;
+}
+function fb(b){const foot=b.parentNode; foot.querySelectorAll('.fb').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  const my=foot.nextElementSibling.querySelector('.my'); if(my) my.textContent=b.textContent.replace(/^\S+\s/,''); toast('평가를 남겼어요')}
+function scrollEnd(){setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),30)}
+function resetChat(){$('thread').innerHTML=''; document.body.classList.remove('chatting'); window.scrollTo({top:0})}
+function setEngine(on){
+  engineOn=on; $('enginePill').classList.toggle('off',!on);
+  $('engineTxt').textContent=on?'엔진 연결됨':'엔진 꺼짐';
+  $('banner').classList.toggle('show',!on);
+  $('engineSub').innerHTML=on?'지금 <b>Ollama (내 컴퓨터)</b>에 연결되어 있어요.':'아직 연결되지 않았어요. 주소와 모델을 확인해 주세요.';
+}
+function toggleTheme(){const r=document.documentElement, d=r.dataset.theme==='dark'; r.dataset.theme=d?'light':'dark'; $('themeBtn').textContent=d?'☀':'☾'}
+let openId=null;
+function openModal(id){closeModal(); openId='m-'+id; $(openId).classList.add('show'); $('dim').classList.add('show')}
+function closeModal(){if(openId)$(openId).classList.remove('show'); $('dim').classList.remove('show'); openId=null}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+function shelf(kind,btn){
+  btn.parentNode.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); btn.classList.add('on');
+  $('shelfList').innerHTML=SHELF.filter(s=>kind==='all'||s[0]===kind).map(s=>
+    '<li><span class="tag '+s[0]+'">'+(s[0]==='book'?'책':'논문')+'</span><div>'+esc(s[2])+'<small>'+esc(s[3])+' · '+s[1]+'</small></div></li>').join('');
+}
+const CMDS={win:'setx OLLAMA_ORIGINS "https://eple-lab.github.io"',mac:'launchctl setenv OLLAMA_ORIGINS "https://eple-lab.github.io"',linux:'sudo systemctl edit ollama.service  # [Service] 아래 Environment="OLLAMA_ORIGINS=https://eple-lab.github.io"'};
+function os(k,btn){btn.parentNode.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); btn.classList.add('on'); $('osCmd').textContent=CMDS[k]}
+function copyCmd(){try{navigator.clipboard.writeText($('osCmd').textContent)}catch(e){} toast('복사했어요')}
+let tt; function toast(m){const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1600)}
+shelf('all',document.querySelector('#m-about .tab'));
+</script>
+</body>
+</html>
