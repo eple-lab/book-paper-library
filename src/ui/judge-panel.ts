@@ -29,6 +29,21 @@ export function createJudgePanel(opts: {
   const inconsistentBadge = el("span", { cls: "badge warn", text: "판정 불확실", attrs: { hidden: "" } });
   const reason = el("small", { cls: "reason" });
   const summary = el("div", { cls: "tag summary" });
+  // 판정 이유와 요약은 "자세히"로 접는다(기본 접힘).
+  const moreId = `judge-more-${answerId}`;
+  const more = el("div", { cls: "more", attrs: { id: moreId, hidden: "" } }, [reason, summary]);
+  const moreBtn = el("button", {
+    cls: "more-btn",
+    text: "자세히 ▾",
+    attrs: { type: "button", "aria-expanded": "false", "aria-controls": moreId },
+  });
+  moreBtn.addEventListener("click", () => {
+    const open = moreBtn.getAttribute("aria-expanded") !== "true";
+    moreBtn.setAttribute("aria-expanded", String(open));
+    moreBtn.textContent = open ? "자세히 ▴" : "자세히 ▾";
+    if (open) more.removeAttribute("hidden");
+    else more.setAttribute("hidden", "");
+  });
   const up = el("button", { text: "좋아요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
   const down = el("button", { text: "별로예요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
 
@@ -47,9 +62,8 @@ export function createJudgePanel(opts: {
   down.addEventListener("click", rate("down"));
 
   const root = el("div", { cls: "judge" }, [
-    el("div", { cls: "judge-row" }, [badge, mismatchBadge, inconsistentBadge, up, down]),
-    reason,
-    summary,
+    el("div", { cls: "judge-row" }, [badge, mismatchBadge, inconsistentBadge, up, down, moreBtn]),
+    more,
   ]);
   refresh();
 
