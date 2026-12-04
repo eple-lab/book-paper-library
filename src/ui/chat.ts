@@ -25,6 +25,15 @@ import { renderPickedSources, renderSources } from "./sources";
 
 const JUDGE_TIMEOUT_MS = 90_000;
 
+/** 답변 위의 작은 영문 라벨. 거절 겹에 대응한다(추천은 Answer). */
+const LAYER_LABEL = {
+  injection: "Blocked",
+  crisis: "Take a rest",
+  "info-request": "No info",
+  "weak-evidence": "No evidence",
+  model: "Out of shelf",
+} as const;
+
 import { MAX_INPUT, checkQuestion } from "./input";
 export { MAX_INPUT };
 
@@ -125,7 +134,13 @@ export function createChat(
     const textNode = document.createTextNode("");
     const body = el("div", { cls: "body" });
     body.appendChild(textNode);
-    bubble.appendChild(body);
+    const label = el("span", { cls: "label", text: "Answer" });
+    bubble.append(label, body);
+    // 거절이면 왼쪽 선을 주황으로 바꾸고 라벨을 거절 겹에 맞춘다.
+    const markRefused = (layer: keyof typeof LAYER_LABEL) => {
+      bubble.classList.add("refuse");
+      label.textContent = LAYER_LABEL[layer];
+    };
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
 
@@ -179,6 +194,7 @@ export function createChat(
         });
       if (decision.action === "refuse") {
         const out = fixedRefusal(decision);
+        markRefused(decision.layer);
         textNode.data = out.text;
         bubble.appendChild(el("div", { cls: "tag", text: out.tag }));
         // ②만 가까운 자료 칩을 보인다(①·③은 없음).
@@ -233,6 +249,7 @@ export function createChat(
           textNode.data = m.text;
           if (m.refused) {
             // 모델이 거절하면 거절을 존중한다(추천으로 바꾸지 않는다). 막다른 답이 되지 않게 칩과 예시를 함께 보인다.
+            markRefused("model");
             bubble.appendChild(el("div", { cls: "tag", text: MODEL_REFUSAL_TAG }));
             if (r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
             const examples = buildReaskExamples(r.chunks.slice(0, REFUSAL_CONFIG.maxReaskExamples).map((c) => c.title));
