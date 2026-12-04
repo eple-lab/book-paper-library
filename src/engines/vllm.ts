@@ -1,3 +1,4 @@
+import { OPTIONS_DROPPED_NOTICE, requestOptionFields } from "./options";
 import { EngineError, MSG } from "./types";
 import type { ConnectionResult, EngineAdapter, EngineConfig, GenerateRequest } from "./types";
 
@@ -84,14 +85,24 @@ export class VllmAdapter implements EngineAdapter {
     if (req.system) messages.push({ role: "system", content: req.system });
     messages.push({ role: "user", content: req.prompt });
 
-    let res: Response;
-    try {
-      res = await this.fetchFn(`${trimUrl(this.cfg.baseUrl)}/v1/chat/completions`, {
+    const url = `${trimUrl(this.cfg.baseUrl)}/v1/chat/completions`;
+    const post = (extra: Record<string, unknown>): Promise<Response> =>
+      this.fetchFn(url, {
         method: "POST",
         headers: headers(this.cfg, true),
-        body: JSON.stringify({ model: this.cfg.model, messages, stream: true }),
+        body: JSON.stringify({ model: this.cfg.model, messages, stream: true, ...extra }),
         signal: req.signal,
       });
+    const options = requestOptionFields(this.cfg);
+
+    let res: Response;
+    try {
+      res = await post(options);
+      // 서버가 옵션 필드를 몰라 400이면, 옵션 없이 한 번만 다시 보낸다. 그 밖의 오류는 그대로 낸다.
+      if (res.status === 400 && Object.keys(options).length > 0) {
+        res = await post({});
+        if (res.ok) req.onNotice?.(OPTIONS_DROPPED_NOTICE);
+      }
     } catch (e) {
       if (isAbort(e) || req.signal.aborted) return;
       throw new EngineError(MSG.unreachableRemote, "unreachable");

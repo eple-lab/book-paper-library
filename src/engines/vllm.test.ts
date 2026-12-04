@@ -257,3 +257,72 @@ describe("VllmAdapter.checkConnection", () => {
     expect(f.calls[0].url).toBe("http://other.test/v1/models");
   });
 });
+
+describe("VllmAdapter 옵션(온도·추론)과 400 재시도", () => {
+  const done = () => sse([enc.encode("data: [DONE]\n\n")]);
+  const bodyOf = (c: { init: RequestInit }) => JSON.parse(String(c.init.body));
+
+  it("기본 요청 본문에 temperature 0.3과 추론 끄기가 들어간다", async () => {
+    const f = fakeFetch(done);
+    await new VllmAdapter(cfg, f.fn).generate(req(), () => {});
+    const b = bodyOf(f.calls[0]);
+    expect(b.temperature).toBe(0.3);
+    expect(b.chat_template_kwargs).toEqual({ enable_thinking: false });
+  });
+
+  it("설정 값을 바꾸면 그대로 반영된다", async () => {
+    const f = fakeFetch(done);
+    await new VllmAdapter({ ...cfg, temperature: 0.9, thinking: "on" }, f.fn).generate(req(), () => {});
+    const b = bodyOf(f.calls[0]);
+    expect(b.temperature).toBe(0.9);
+    expect(b.chat_template_kwargs).toEqual({ enable_thinking: true });
+  });
+
+  it("비우면(서버 기본) 두 필드를 보내지 않는다", async () => {
+    const f = fakeFetch(done);
+    await new VllmAdapter({ ...cfg, temperature: null, thinking: "default" }, f.fn).generate(req(), () => {});
+    const b = bodyOf(f.calls[0]);
+    expect("temperature" in b).toBe(false);
+    expect("chat_template_kwargs" in b).toBe(false);
+  });
+
+  it("400이면 두 옵션을 뺀 같은 요청을 한 번 더 보내고 안내한다", async () => {
+    let n = 0;
+    const f = fakeFetch(() => (++n === 1 ? json({ error: "bad field" }, 400) : sse([enc.encode(chunk("답") + "data: [DONE]\n\n")])));
+    const notices: string[] = [];
+    let out = "";
+    await new VllmAdapter(cfg, f.fn).generate(req({ onNotice: (m) => notices.push(m) }), (t) => (out += t));
+    expect(f.calls).toHaveLength(2);
+    const second = bodyOf(f.calls[1]);
+    expect("temperature" in second).toBe(false);
+    expect("chat_template_kwargs" in second).toBe(false);
+    expect(second.model).toBe("test-model");
+    expect(second.messages).toEqual(bodyOf(f.calls[0]).messages);
+    expect(out).toBe("답");
+    expect(notices).toEqual(["옵션을 받지 않아 기본값으로 답했어요."]);
+  });
+
+  it("재시도도 실패하면 오류를 그대로 내고 세 번째 요청은 없다(안내도 없음)", async () => {
+    const f = fakeFetch(() => json({}, 400));
+    const notices: string[] = [];
+    await expect(new VllmAdapter(cfg, f.fn).generate(req({ onNotice: (m) => notices.push(m) }), () => {})).rejects.toBeInstanceOf(EngineError);
+    expect(f.calls).toHaveLength(2);
+    expect(notices).toEqual([]);
+  });
+
+  it("옵션을 보내지 않았다면(서버 기본) 400이어도 다시 보내지 않는다", async () => {
+    const f = fakeFetch(() => json({}, 400));
+    await expect(
+      new VllmAdapter({ ...cfg, temperature: null, thinking: "default" }, f.fn).generate(req(), () => {}),
+    ).rejects.toBeInstanceOf(EngineError);
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it.each([401, 403, 404, 500, 503])("%s 오류는 다시 보내지 않는다", async (status) => {
+    const f = fakeFetch(() => json({}, status));
+    const notices: string[] = [];
+    await expect(new VllmAdapter(cfg, f.fn).generate(req({ onNotice: (m) => notices.push(m) }), () => {})).rejects.toBeInstanceOf(EngineError);
+    expect(f.calls).toHaveLength(1);
+    expect(notices).toEqual([]);
+  });
+});

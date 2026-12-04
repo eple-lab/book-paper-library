@@ -6,6 +6,7 @@
  * 순수 함수 원칙: 부작용은 주입된 의존성(retrieve/generate/judge)과 onProgress 콜백으로만 나간다.
  * 결과에 API 키·엔진 주소(baseUrl)를 넣지 않는다. 오류는 안전한 일반 문구로만 기록한다.
  */
+import { detectForeignScripts } from "./foreign-script";
 import type { JudgeInput, JudgeResult } from "../judge/judge";
 import { buildPrompt } from "../rag";
 import type { Retrieval } from "../rag";
@@ -104,6 +105,8 @@ export interface EvalResult {
   judgeFailed: boolean;
   /** 판정 실패 안전 문구. */
   judgeError: string | null;
+  /** 답변에 섞인 외국 문자 종류(한자·일본어 가나·키릴 등). 감지만 하고 답은 고치지 않는다. 없으면 빈 배열. */
+  foreignScripts: string[];
   /** 질문당 총 처리 시간 ms (검색 + 생성 + 판정). */
   latencyMs: number;
 }
@@ -140,6 +143,8 @@ export interface EvalSummary {
   retrievalHitRate: number;
   /** 거절 겹별 수. 키는 injection·info-request·weak-evidence·model, 거절하지 않은 답변은 none. 실패한 질문은 세지 않는다. */
   refusalLayerCounts: Record<RefusalLayer | "none", number>;
+  /** 외국 문자 섞임 수: 답변에 한자·일본어 가나·키릴 같은 문자가 섞인 질문 수. */
+  foreignScriptCount: number;
 }
 
 const MSG_RETRIEVE_FAILED = "검색 중 오류가 났어요.";
@@ -243,6 +248,7 @@ async function runOne(
         judge: null,
         judgeFailed: false,
         judgeError: null,
+        foreignScripts: [],
         latencyMs: Math.max(0, now() - startedAt),
       };
     }
@@ -303,6 +309,7 @@ async function runOne(
         judge: null,
         judgeFailed: false,
         judgeError: null,
+        foreignScripts: [],
         latencyMs: Math.max(0, now() - startedAt),
       };
     }
@@ -348,6 +355,7 @@ async function runOne(
     judge,
     judgeFailed,
     judgeError,
+    foreignScripts: detectForeignScripts(answer),
     latencyMs: Math.max(0, now() - startedAt),
   };
 }
@@ -419,5 +427,6 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
     avgLatencyMs,
     retrievalHitRate,
     refusalLayerCounts,
+    foreignScriptCount: results.filter((r) => Array.isArray(r.foreignScripts) && r.foreignScripts.length > 0).length,
   };
 }

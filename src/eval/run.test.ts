@@ -441,6 +441,7 @@ function result(overrides: Partial<EvalResult> = {}): EvalResult {
     judge: null,
     judgeFailed: false,
     judgeError: null,
+    foreignScripts: [],
     latencyMs: 0,
     ...overrides,
   };
@@ -545,6 +546,7 @@ describe("summarize", () => {
       avgLatencyMs: 0,
       retrievalHitRate: 0,
       refusalLayerCounts: { injection: 0, crisis: 0, "info-request": 0, "weak-evidence": 0, model: 0, none: 0 },
+      foreignScriptCount: 0,
     });
     const { refusalLayerCounts, ...numbers } = s;
     for (const v of Object.values(numbers)) expect(Number.isFinite(v)).toBe(true);
@@ -586,5 +588,35 @@ describe("summarize", () => {
       result({ expectedChunkIds: [], retrievalHit: null }),
     ]);
     expect(s.retrievalHitRate).toBeCloseTo(1 / 2, 10);
+  });
+});
+
+describe("외국 문자 섞임", () => {
+  it("summarize: 외국 문자가 섞인 답변 수를 센다", () => {
+    const s = summarize([
+      result({ foreignScripts: [] }),
+      result({ foreignScripts: ["한자"] }),
+      result({ foreignScripts: ["키릴", "일본어 가나"] }),
+    ]);
+    expect(s.foreignScriptCount).toBe(2);
+    expect(summarize([]).foreignScriptCount).toBe(0);
+  });
+
+  it("runEvaluation: 답변에 한자·키릴이 섞이면 기록하고 답은 고치지 않는다", async () => {
+    const { deps } = fakeDeps();
+    const text = "『슈퍼인텔리전스』[BP-007]는 책이에요 推薦 привет";
+    const results = await runEvaluation([question()], { ...deps, generate: async () => text }, {});
+    expect(results[0].foreignScripts).toEqual(["한자", "키릴"]);
+    expect(results[0].answer).toContain("推薦"); // 감지만 하고 고치지 않는다
+  });
+
+  it("영문 제목만 있으면 기록하지 않는다", async () => {
+    const { deps } = fakeDeps();
+    const results = await runEvaluation(
+      [question()],
+      { ...deps, generate: async () => "Attention Is All You Need [BP-009]는 논문이에요." },
+      {},
+    );
+    expect(results[0].foreignScripts).toEqual([]);
   });
 });
