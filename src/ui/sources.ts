@@ -58,6 +58,7 @@ export function renderSources(hits: SearchHit[], chunks: Chunk[], answer?: strin
 export function methodLabel(method: unknown): string {
   if (method === "vector" || method === "bm25") return method;
   if (method === "title") return "제목 색인";
+  if (method === "pick") return "서재지기 추천";
   return typeof method === "string" && method.length > 0 ? method.slice(0, 30) : "알 수 없음";
 }
 
@@ -70,7 +71,22 @@ function detailRows(h: SearchHit, chunk: Chunk | undefined): Node[] {
     el("strong", { text: `${h.id} · ${chunk ? chunkLabel(chunk) : ""}` }),
     el("div", { text: `section: ${h.section}` }),
     el("div", { text: `검색 방식: ${methodLabel(h.method)}` }),
-    el("div", { text: `점수: ${h.score.toFixed(3)}` }),
+    // 사람이 고른 추천(pick)은 검색 점수가 없다.
+    ...(h.method === "pick" ? [] : [el("div", { text: `점수: ${h.score.toFixed(3)}` })]),
     el("div", {}, [el("span", { text: "원문: " }), link]),
   ];
+}
+
+/**
+ * 사람이 고른 추천 책 칩(FEAT-14 "서재지기 추천"). 검색 결과가 아니라 고정 목록이라 점수가 없다.
+ * chunks에 없는 id는 건너뛴다. 하나도 없으면 null.
+ */
+export function renderPickedSources(ids: readonly string[], chunks: Chunk[]): HTMLElement | null {
+  const known = new Set(chunks.map((c) => c.id));
+  const hits: SearchHit[] = [];
+  for (const id of ids) {
+    const chunk = chunks.find((c) => c.id === id);
+    if (known.has(id) && chunk) hits.push({ id, section: chunk.section, score: 0, method: "pick" });
+  }
+  return hits.length > 0 ? renderSources(hits, chunks) : null;
 }

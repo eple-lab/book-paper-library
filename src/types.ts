@@ -22,6 +22,6 @@ export interface SearchHit {
   id: string;
   section: string;
   score: number;
-  /** 검색 방식. "title"은 제목 색인(#41)이 올린 항목. 모르는 값이 와도 화면은 그대로 보여 준다. */
-  method: "vector" | "bm25" | "title";
+  /** 검색 방식. "title"은 제목 색인(#41)이 올린 항목, "pick"은 검색이 아니라 사람이 고른 추천(FEAT-14). 모르는 값이 와도 화면은 그대로 보여 준다. */
+  method: "vector" | "bm25" | "title" | "pick";
 }

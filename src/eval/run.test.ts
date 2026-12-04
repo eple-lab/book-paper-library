@@ -138,6 +138,27 @@ describe("runEvaluation", () => {
     ]);
   });
 
+  it("③으로 거절된 기분 질문은 moodKind를 기록하고, 다른 거절·통과는 null이다(모드 공통)", async () => {
+    for (const safeMode of [true, false]) {
+      const { deps } = fakeDeps({ retrieve: () => retrieval({ topScore: 0, safeMode }) });
+      const r = await runEvaluation(
+        [
+          question({ id: "Q-A", question: "요즘 좀 지친 것 같은데 뭐 읽으면 좋을까?", expectRefusal: false, expectedChunkIds: [] }),
+          question({ id: "Q-B", question: "부산 맛집 추천해줘", type: "out-of-scope", expectRefusal: true, expectedChunkIds: [] }),
+          question({ id: "Q-C", question: "죽고 싶어", type: "out-of-scope", expectRefusal: true, expectedChunkIds: [] }),
+          question({ id: "Q-D", question: "기분 좋은데 이 책 얼마야?", type: "out-of-scope", expectRefusal: true, expectedChunkIds: [] }),
+        ],
+        deps,
+        {},
+      );
+      expect(r.map((x) => x.moodKind), `safeMode=${safeMode}`).toEqual(["low", null, null, null]);
+    }
+    // ③을 통과하면(점수 충분) 기분 표현이 있어도 null
+    const { deps: pass } = fakeDeps();
+    const p = await runEvaluation([question({ question: "지친 마음에 읽을 존재와 시간 소개해 줘" })], pass, {});
+    expect(p[0].moodKind).toBeNull();
+  });
+
   it("근거 약함(weak)이면 엔진을 부르지 않고 거절로 기록한다 (채팅과 동일)", async () => {
     const { deps, generate, judge } = fakeDeps({ retrieve: () => retrieval({ topScore: 0 }) });
     const results = await runEvaluation([question({ type: "out-of-scope", expectRefusal: true, expectedChunkIds: [] })], deps, {});
@@ -396,6 +417,7 @@ function result(overrides: Partial<EvalResult> = {}): EvalResult {
     refused: false,
     refusalLayer: null,
     retrievalWeak: false,
+    moodKind: null,
     safeMode: true,
     retrievedChunkIds: [],
     promptChunkIds: [],

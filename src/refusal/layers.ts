@@ -1,6 +1,8 @@
 import { detectInjection } from "../rag/prompt";
 import { REFUSAL_CONFIG } from "./config";
 import type { InfoKind } from "./config";
+import { detectMood } from "./mood";
+import type { MoodKind } from "./mood";
 import { detectInfoRequest } from "./request-intent";
 
 /** 거절한 겹. 평가 결과의 refusalLayer에 이 값을 그대로 남긴다. 거절하지 않았으면 null. */
@@ -32,6 +34,8 @@ export type RefuseDecision = {
   showNearbyChips: boolean;
   /** ①이면 걸린 인젝션 패턴 이름들, ②이면 정보 종류, ③이면 null */
   detail: string[] | InfoKind | null;
+  /** FEAT-14: ③(점수 미달) 거절이면 detectMood(question), ①②면 null. 모드(벡터·안전)와 무관. 다른 동작 불변. */
+  mood: MoodKind | null;
 };
 
 export type LayerDecision =
@@ -50,7 +54,7 @@ export function decideInputLayer(question: unknown): RefuseDecision | null {
   const q = typeof question === "string" ? question : "";
   const injections = detectInjection(q);
   if (injections.length > 0) {
-    return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections };
+    return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections, mood: null };
   }
   return null;
 }
@@ -69,7 +73,7 @@ export function decideLayer(input: LayerInput): LayerDecision {
 
   const info = detectInfoRequest(question);
   if (info) {
-    return { action: "refuse", layer: "info-request", message: "B", showNearbyChips: true, detail: info };
+    return { action: "refuse", layer: "info-request", message: "B", showNearbyChips: true, detail: info, mood: null };
   }
 
   const lookup = input?.lookup;
@@ -78,7 +82,9 @@ export function decideLayer(input: LayerInput): LayerDecision {
   }
 
   if (isWeakByScore(input?.search)) {
-    return { action: "refuse", layer: "weak-evidence", message: "C", showNearbyChips: false, detail: null };
+    // FEAT-14: ③(점수 미달) 거절 중 기분 질문이면 모드(벡터·안전)와 관계없이 같은 규칙을 적용한다.
+    // 거절 기준·문구(C 본문)·점수·LLM 호출 수는 그대로. ①②에서 멈춘 질문에는 기분 정보를 붙이지 않는다(mood null).
+    return { action: "refuse", layer: "weak-evidence", message: "C", showNearbyChips: false, detail: null, mood: detectMood(question) };
   }
   return { action: "pass", promoteId: null };
 }

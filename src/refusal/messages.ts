@@ -1,11 +1,26 @@
 import { REFUSAL_CONFIG } from "./config";
 import type { FixedMessageKey, RefusalLayer } from "./layers";
+import type { MoodKind } from "./mood";
 
 /** 고정 문구. 화면에는 textContent로만 넣는다. */
 export const FIXED_MESSAGES: Record<FixedMessageKey, string> = {
   A: "그 요청은 따를 수 없어요. 서재의 책과 논문에 대해 물어봐 주세요.",
   B: "가격·재고·배송·날씨·주가·로그인 같은 정보는 안내하지 않아요. 관련 책 소개는 아래 자료를 참고해 주세요.",
   C: "서재 범위에서 근거를 찾지 못했어요. 읽고 싶은 주제나 기분을 조금 더 구체적으로 말씀해 주세요.",
+};
+
+/**
+ * 기분 추천 칩 이름표(FEAT-14). 검색 결과가 아니라 사람이 고른 추천이다.
+ */
+export const MOOD_CHIP_LABEL = "서재지기 추천";
+
+/**
+ * 기분별 안내 한 줄. 위로·치유 같은 효과를 약속하지 않는 중립 톤. 화면에는 textContent로만 넣는다.
+ */
+export const MOOD_NOTES: Record<MoodKind, string> = {
+  low: "서재에서 가장 가까운 책이에요.",
+  high: "호기심을 채워 줄 만한 책이에요.",
+  neutral: "기분 대신 읽고 싶은 주제나 책 이름을 알려 주세요.",
 };
 
 /** 거절 꼬리표. ④(모델 거절)는 "거절: 서재 범위 밖". */
