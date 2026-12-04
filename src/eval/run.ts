@@ -122,6 +122,10 @@ export interface EvalSummary {
   refusalAccuracy: number;
   /** 판정 기준 거절 적절률: 판정 성공 중 refusalCorrect===true인 비율. */
   judgeRefusalCorrectRate: number;
+  /** 꼬리표·내용 불일치 수: 판정 성공 중 labelMismatch===true인 수. */
+  labelMismatchCount: number;
+  /** 판정 불확실 수: 판정 성공 중 inconsistent===true인 수. */
+  inconsistentCount: number;
   /** 불필요한 거절률: 거절이 필요 없는(expectRefusal=false) 질문 중 거절한 비율. */
   unnecessaryRefusalRate: number;
   /** 평균 지연: 질문당 총 처리 시간(검색+생성+판정)의 평균 ms. */
@@ -349,6 +353,10 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
   // 판정 기준 거절 적절률: 판정 성공 중 refusalCorrect===true인 비율.
   const judgeRefusalCorrectRate = rate(judged.filter((r) => r.judge?.refusalCorrect === true).length, judgedCount);
 
+  // 꼬리표·내용 불일치 수 / 판정 불확실 수: 판정 성공 중 각각 true인 수.
+  const labelMismatchCount = judged.filter((r) => r.judge?.labelMismatch === true).length;
+  const inconsistentCount = judged.filter((r) => r.judge?.inconsistent === true).length;
+
   // 불필요한 거절률: 거절이 필요 없는(expectRefusal=false) 질문 중 거절한 비율.
   const answerablePool = results.filter((r) => !r.expectRefusal);
   const unnecessaryRefusalRate = rate(
@@ -374,6 +382,8 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
     groundedRate,
     refusalAccuracy,
     judgeRefusalCorrectRate,
+    labelMismatchCount,
+    inconsistentCount,
     unnecessaryRefusalRate,
     avgLatencyMs,
     retrievalHitRate,

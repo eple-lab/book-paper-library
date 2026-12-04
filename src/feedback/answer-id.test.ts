@@ -52,7 +52,7 @@ describe("새로고침 뒤 새 답변은 빈 기록으로 시작한다 (BUG-04)"
     const next1 = createAnswerIdGenerator((id) => !!store1.get(id), { now: () => 100, random: () => 0.3 });
     const oldId = next1();
     store1.setRating(oldId, "down");
-    store1.setJudge(oldId, { grounded: "yes", refusalCorrect: true, reason: "이전" });
+    store1.setJudge(oldId, { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "이전" });
 
     // 새로고침: 같은 sessionStorage를 읽는 새 저장소와 새 생성기
     const store2 = createFeedbackStore(storage);

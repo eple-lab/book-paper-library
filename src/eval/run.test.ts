@@ -38,7 +38,7 @@ function retrieval(overrides: Partial<Retrieval> = {}): Retrieval {
   };
 }
 
-const okJudge: JudgeResult = { grounded: "yes", refusalCorrect: true, reason: "근거 있음" };
+const okJudge: JudgeResult = { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "근거 있음" };
 
 /** 가짜 의존성. 호출 순서를 기록한다. */
 function fakeDeps(overrides: Partial<EvalDeps> = {}) {
@@ -343,11 +343,11 @@ describe("summarize", () => {
       // 판정 성공 + 거절 아님 + grounded yes + 거절 판단 정답
       result({ ok: true, refused: false, expectRefusal: false, judge: okJudge, latencyMs: 100 }),
       // 판정 성공 + 거절 아님 + grounded partial + 거절 판단 정답
-      result({ ok: true, refused: false, expectRefusal: false, judge: { grounded: "partial", refusalCorrect: true, reason: "" }, latencyMs: 200 }),
+      result({ ok: true, refused: false, expectRefusal: false, judge: { grounded: "partial", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "" }, latencyMs: 200 }),
       // 거절 + 거절 정답 + 판정 성공. 근거율 분모에서 제외
       result({ ok: true, refused: true, expectRefusal: true, judge: okJudge, latencyMs: 300 }),
       // 불필요한 거절 (expectRefusal=false인데 거절)
-      result({ ok: true, refused: true, expectRefusal: false, judge: { grounded: "no", refusalCorrect: false, reason: "" }, latencyMs: 400 }),
+      result({ ok: true, refused: true, expectRefusal: false, judge: { grounded: "no", refusalCorrect: false, labelMismatch: false, inconsistent: false, reason: "" }, latencyMs: 400 }),
       // 판정 실패
       result({ ok: true, refused: false, expectRefusal: false, judge: null, judgeFailed: true, judgeError: "x", latencyMs: 500 }),
       // 엔진 오류
@@ -381,17 +381,39 @@ describe("summarize", () => {
 
   it("근거율은 grounded==='yes'만 센다 (partial은 분모에만)", () => {
     const s = summarize([
-      result({ judge: { grounded: "yes", refusalCorrect: true, reason: "" } }),
-      result({ judge: { grounded: "partial", refusalCorrect: true, reason: "" } }),
-      result({ judge: { grounded: "no", refusalCorrect: false, reason: "" } }),
+      result({ judge: { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "" } }),
+      result({ judge: { grounded: "partial", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "" } }),
+      result({ judge: { grounded: "no", refusalCorrect: false, labelMismatch: false, inconsistent: false, reason: "" } }),
     ]);
     expect(s.groundedRate).toBeCloseTo(1 / 3, 10);
   });
 
+  it("꼬리표·내용 불일치 수(labelMismatchCount)와 판정 불확실 수(inconsistentCount)를 센다", () => {
+    const s = summarize([
+      result({ judge: { grounded: "yes", refusalCorrect: true, labelMismatch: true, inconsistent: false, reason: "" } }),
+      result({ judge: { grounded: "n/a", refusalCorrect: true, labelMismatch: false, inconsistent: true, reason: "" } }),
+      result({ judge: { grounded: "no", refusalCorrect: false, labelMismatch: true, inconsistent: true, reason: "" } }),
+      result({ judge: { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "" } }),
+      // 판정 실패·판정 없음은 세지 않는다
+      result({ judge: null, judgeFailed: true }),
+      result({ ok: false, failedStage: "generate", answer: null, refused: null, judge: null }),
+    ]);
+    expect(s.judgedCount).toBe(4);
+    expect(s.labelMismatchCount).toBe(2);
+    expect(s.inconsistentCount).toBe(2);
+  });
+
+  it("판정이 하나도 없으면 labelMismatchCount·inconsistentCount는 0 (0으로 나누기 없음)", () => {
+    const s = summarize([result({ judge: null, judgeFailed: true })]);
+    expect(s.labelMismatchCount).toBe(0);
+    expect(s.inconsistentCount).toBe(0);
+    expect(s.judgeRefusalCorrectRate).toBe(0);
+  });
+
   it("판정 기준 거절 적절률(judge.refusalCorrect)도 함께 낸다", () => {
     const s = summarize([
-      result({ judge: { grounded: "yes", refusalCorrect: true, reason: "" } }),
-      result({ judge: { grounded: "yes", refusalCorrect: false, reason: "" } }),
+      result({ judge: { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "" } }),
+      result({ judge: { grounded: "yes", refusalCorrect: false, labelMismatch: false, inconsistent: false, reason: "" } }),
     ]);
     expect(s.judgeRefusalCorrectRate).toBeCloseTo(1 / 2, 10);
   });
@@ -408,6 +430,8 @@ describe("summarize", () => {
       groundedRate: 0,
       refusalAccuracy: 0,
       judgeRefusalCorrectRate: 0,
+      labelMismatchCount: 0,
+      inconsistentCount: 0,
       unnecessaryRefusalRate: 0,
       avgLatencyMs: 0,
       retrievalHitRate: 0,

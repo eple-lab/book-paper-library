@@ -24,6 +24,9 @@ export function createJudgePanel(opts: {
 }): HTMLElement {
   const { answerId, store } = opts;
   const badge = el("span", { cls: "badge", text: "판정 중…" });
+  // 추가 배지: 꼬리표·내용 불일치 / 판정 불확실. 글은 textContent로만 넣는다.
+  const mismatchBadge = el("span", { cls: "badge warn", text: "꼬리표와 내용 불일치", attrs: { hidden: "" } });
+  const inconsistentBadge = el("span", { cls: "badge warn", text: "판정 불확실", attrs: { hidden: "" } });
   const reason = el("small", { cls: "reason" });
   const summary = el("div", { cls: "tag summary" });
   const up = el("button", { text: "좋아요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
@@ -44,7 +47,7 @@ export function createJudgePanel(opts: {
   down.addEventListener("click", rate("down"));
 
   const root = el("div", { cls: "judge" }, [
-    el("div", { cls: "judge-row" }, [badge, up, down]),
+    el("div", { cls: "judge-row" }, [badge, mismatchBadge, inconsistentBadge, up, down]),
     reason,
     summary,
   ]);
@@ -56,6 +59,11 @@ export function createJudgePanel(opts: {
       store.setJudge(answerId, j);
       badge.textContent = `${GROUNDED_LABEL[j.grounded]} · 거절 판정 ${j.refusalCorrect ? "적절" : "부적절"}`;
       badge.className = `badge ${j.grounded}`;
+      // 추가 배지: labelMismatch → '꼬리표와 내용 불일치', inconsistent → '판정 불확실'
+      if (j.labelMismatch) mismatchBadge.removeAttribute("hidden");
+      else mismatchBadge.setAttribute("hidden", "");
+      if (j.inconsistent) inconsistentBadge.removeAttribute("hidden");
+      else inconsistentBadge.setAttribute("hidden", "");
       reason.textContent = j.reason;
       refresh();
     })
@@ -64,6 +72,8 @@ export function createJudgePanel(opts: {
       store.setJudgeError(answerId, msg);
       badge.textContent = "judgeError";
       badge.className = "badge bad";
+      mismatchBadge.setAttribute("hidden", "");
+      inconsistentBadge.setAttribute("hidden", "");
       reason.textContent = msg;
       refresh();
     });

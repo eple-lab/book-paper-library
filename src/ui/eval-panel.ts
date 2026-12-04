@@ -222,6 +222,8 @@ function renderSummary(host: HTMLElement, s: EvalSummary): void {
     ["근거율", pct(s.groundedRate)],
     ["거절 정확도", pct(s.refusalAccuracy)],
     ["판정 기준 거절 적절률", pct(s.judgeRefusalCorrectRate)],
+    ["꼬리표와 내용 불일치 수", String(s.labelMismatchCount)],
+    ["판정 불확실 수", String(s.inconsistentCount)],
     ["불필요한 거절률", pct(s.unnecessaryRefusalRate)],
     ["평균 지연(ms)", num(s.avgLatencyMs)],
     ["엔진·검색 실패 수", String(s.engineFailureCount)],

@@ -1,4 +1,4 @@
-import type { JudgeResult } from "../judge/judge";
+import type { Grounded, JudgeResult } from "../judge/judge";
 
 export type Rating = "up" | "down";
 
@@ -14,6 +14,29 @@ const KEY = "bpl.feedback.v1";
 const MAX_RECORDS = 200;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+const GROUNDED_VALUES: readonly Grounded[] = ["yes", "partial", "no", "n/a"];
+
+/**
+ * 저장된 judge 값은 형식 검사 후에만 쓴다.
+ * 옛 형식 판정 기록(labelMismatch·inconsistent 필드가 없거나 형식이 맞지 않는 judge 값)은 버리고 null로 둔다.
+ */
+function sanitizeJudge(v: unknown): JudgeResult | null {
+  if (!v || typeof v !== "object") return null;
+  const j = v as Record<string, unknown>;
+  if (!GROUNDED_VALUES.includes(j.grounded as Grounded)) return null;
+  if (typeof j.refusalCorrect !== "boolean") return null;
+  if (typeof j.reason !== "string") return null;
+  if (typeof j.labelMismatch !== "boolean") return null;
+  if (typeof j.inconsistent !== "boolean") return null;
+  return {
+    grounded: j.grounded as Grounded,
+    refusalCorrect: j.refusalCorrect,
+    reason: j.reason,
+    labelMismatch: j.labelMismatch,
+    inconsistent: j.inconsistent,
+  };
+}
 
 /**
  * 답변별 피드백 저장소. 메모리가 기준이고 sessionStorage가 되면 같이 저장한다.
@@ -40,7 +63,8 @@ export function createFeedbackStore(storage?: StorageLike | null) {
             records.set(r.answerId, {
               answerId: r.answerId,
               rating: r.rating,
-              judge: r.judge ?? null,
+              // 옛 형식이거나 형식이 맞지 않는 판정 기록은 버리되 rating은 남긴다.
+              judge: sanitizeJudge(r.judge),
               judgeError: typeof r.judgeError === "string" ? r.judgeError : null,
             });
           }
@@ -70,7 +94,8 @@ export function createFeedbackStore(storage?: StorageLike | null) {
     },
     setJudge(id: string, judge: JudgeResult): FeedbackRecord {
       const r = ensure(id);
-      r.judge = judge;
+      // 저장 전에도 형식 검사. 형식이 맞지 않으면 judge를 버린다.
+      r.judge = sanitizeJudge(judge);
       r.judgeError = null;
       persist();
       return { ...r };

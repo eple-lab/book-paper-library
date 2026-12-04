@@ -16,7 +16,10 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-const judge: JudgeResult = { grounded: "yes", refusalCorrect: true, reason: "근거 있음" };
+const judge: JudgeResult = { grounded: "yes", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "근거 있음" };
+
+/** 새 형식 판정 기록. labelMismatch·inconsistent가 없는 옛 형식과 구분한다. */
+const oldFormatJudge = { grounded: "yes", refusalCorrect: true, reason: "옛 판정" };
 
 describe("createFeedbackStore (저장소 없이)", () => {
   it("up을 누르면 rating이 up", () => {
@@ -109,6 +112,50 @@ describe("createFeedbackStore (저장소 있음)", () => {
     expect(() => s.setRating("a1", "up")).not.toThrow();
     expect(s.setRating("a1", "up").rating).toBeNull();
     expect(s.setRating("a2", "down").rating).toBe("down");
+  });
+
+  it("옛 형식 판정 기록(labelMismatch·inconsistent 없음)은 판정을 버리고 rating은 남긴다", () => {
+    const saved = [
+      { answerId: "a1", rating: "up", judge: oldFormatJudge, judgeError: null },
+      { answerId: "a2", rating: "down", judge: { ...oldFormatJudge, labelMismatch: false }, judgeError: null },
+      { answerId: "a3", rating: null, judge: { ...oldFormatJudge, inconsistent: false }, judgeError: null },
+    ];
+    const s = createFeedbackStore(fakeStorage({ [KEY]: JSON.stringify(saved) }));
+    expect(s.get("a1")).toEqual({ answerId: "a1", rating: "up", judge: null, judgeError: null });
+    expect(s.get("a1")?.rating).toBe("up");
+    expect(s.get("a1")?.judge).toBeNull();
+    expect(s.get("a2")?.rating).toBe("down");
+    expect(s.get("a2")?.judge).toBeNull();
+    expect(s.get("a3")?.judge).toBeNull();
+  });
+
+  it("형식이 맞지 않는 judge 값은 버리고 rating은 남긴다", () => {
+    const badJudges = [
+      "판정",
+      123,
+      {},
+      { grounded: "maybe", refusalCorrect: true, reason: "x", labelMismatch: false, inconsistent: false },
+      { grounded: "yes", refusalCorrect: "true", reason: "x", labelMismatch: false, inconsistent: false },
+      { grounded: "yes", refusalCorrect: true, reason: 1, labelMismatch: false, inconsistent: false },
+      { grounded: "yes", refusalCorrect: true, reason: "x", labelMismatch: "no", inconsistent: false },
+      { grounded: "yes", refusalCorrect: true, reason: "x", labelMismatch: false, inconsistent: 0 },
+      { grounded: "n/a", refusalCorrect: true, reason: "x", labelMismatch: false }, // inconsistent 누락
+    ];
+    const saved = badJudges.map((judge, i) => ({ answerId: `a${i}`, rating: i % 2 ? "down" : "up", judge, judgeError: null }));
+    const s = createFeedbackStore(fakeStorage({ [KEY]: JSON.stringify(saved) }));
+    saved.forEach((_, i) => {
+      expect(s.get(`a${i}`)).toBeDefined();
+      expect(s.get(`a${i}`)?.judge).toBeNull();
+      expect(s.get(`a${i}`)?.rating).toBe(i % 2 ? "down" : "up");
+    });
+  });
+
+  it("새 형식 판정 기록(grounded n/a 포함)은 형식 검사를 통과하면 그대로 복원한다", () => {
+    const j: JudgeResult = { grounded: "n/a", refusalCorrect: true, labelMismatch: false, inconsistent: false, reason: "거절" };
+    const saved = [{ answerId: "a1", rating: "up", judge: { ...j, extra: "무시" }, judgeError: null }];
+    const s = createFeedbackStore(fakeStorage({ [KEY]: JSON.stringify(saved) }));
+    expect(s.get("a1")?.judge).toEqual(j);
+    expect(s.get("a1")?.rating).toBe("up");
   });
 
   it("rating이 '5'(허용되지 않은 값)인 레코드는 건너뛴다", () => {
