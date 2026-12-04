@@ -4,7 +4,6 @@ import {
   shouldShowOriginGuide,
   sanitizeOrigin,
   buildOriginGuides,
-  createAutoOpen,
   CHECK_STEPS,
   ORIGIN_PLACEHOLDER,
 } from "./ollama-guide";
@@ -199,53 +198,6 @@ describe("buildOriginGuides", () => {
       expect(typeof g[k].after).toBe("string");
       expect(g[k].after.length).toBeGreaterThan(0);
     }
-  });
-});
-
-describe("createAutoOpen", () => {
-  it("첫 실패에서 연다", () => {
-    const a = createAutoOpen();
-    expect(a.onResult(false)).toBe("open");
-  });
-
-  it("실패 없이 성공하면 유지한다", () => {
-    const a = createAutoOpen();
-    expect(a.onResult(true)).toBe("keep");
-  });
-
-  it("실패 후 성공하고 사용자가 손대지 않았으면 닫는다", () => {
-    const a = createAutoOpen();
-    a.onResult(false);
-    expect(a.onResult(true)).toBe("close");
-  });
-
-  it("실패 후 사용자가 조작했으면 성공해도 유지한다 (사용자 선택 존중)", () => {
-    const a = createAutoOpen();
-    a.onResult(false);
-    a.userToggled();
-    expect(a.onResult(true)).toBe("keep");
-  });
-
-  it("사용자가 닫은 뒤 새 실패가 나면 다시 연다", () => {
-    const a = createAutoOpen();
-    a.onResult(false);
-    a.userToggled();
-    expect(a.onResult(false)).toBe("open");
-  });
-
-  it("다시 연 뒤 손대지 않고 성공하면 닫는다", () => {
-    const a = createAutoOpen();
-    a.onResult(false);
-    a.userToggled();
-    a.onResult(false);
-    expect(a.onResult(true)).toBe("close");
-  });
-
-  it("성공이 연속되면 두 번째도 유지한다", () => {
-    const a = createAutoOpen();
-    a.onResult(false);
-    expect(a.onResult(true)).toBe("close");
-    expect(a.onResult(true)).toBe("keep");
   });
 });
 

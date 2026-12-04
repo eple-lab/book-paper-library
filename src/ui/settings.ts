@@ -5,7 +5,6 @@ import type { Thinking } from "../engines/options";
 import { INSECURE_KEY_WARNING, shouldWarnInsecureKey } from "../engines/key-safety";
 import { createCheckResult } from "./check-result";
 import { el } from "./dom";
-import { createAutoOpen } from "./ollama-guide";
 
 export interface Settings {
   kind: EngineKind;
@@ -124,8 +123,7 @@ export function createSettingsPanel(
     if (select.value === "vllm") optionsBox.removeAttribute("hidden");
     else optionsBox.setAttribute("hidden", "");
   };
-  const details = el("details", { cls: "settings" }, [
-    el("summary", { text: "엔진 설정" }),
+  const details = el("div", { cls: "settings" }, [
     row("엔진", select),
     row("주소", baseUrl),
     row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
@@ -136,19 +134,6 @@ export function createSettingsPanel(
     el("div", { cls: "row" }, [checkBtn]),
     result,
   ]);
-
-  // 연결 확인이 실패하면 설정 패널을 펼친다. 사용자가 닫아도 새 실패가 있으면 다시 연다.
-  const autoOpen = createAutoOpen();
-  let programmatic = false;
-  const setOpen = (open: boolean) => {
-    if (details.open === open) return;
-    programmatic = true;
-    details.open = open;
-  };
-  details.addEventListener("toggle", () => {
-    if (programmatic) programmatic = false;
-    else autoOpen.userToggled();
-  });
 
   const sync = () => {
     state.kind = select.value as EngineKind;
@@ -184,14 +169,10 @@ export function createSettingsPanel(
       // 확인하는 사이 설정이 바뀌었으면 이전 설정의 결과이므로 버린다.
       if (!checkResult.show(token, r.message, r.ok ? "ok" : "bad")) return;
       ready = r.ok;
-      const act = autoOpen.onResult(r.ok);
-      if (act === "open") setOpen(true);
-      else if (act === "close") setOpen(false);
       setStatus(r);
     } catch {
       if (!checkResult.show(token, "연결 확인 중 오류가 났어요.", "bad")) return;
       ready = false;
-      if (autoOpen.onResult(false) === "open") setOpen(true);
       setStatus(null);
     } finally {
       checking = false;

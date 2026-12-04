@@ -90,31 +90,6 @@ export const CHECK_STEPS = [
   "③ 브라우저는 Chrome·Edge를 권장해요. '로컬 네트워크' 접근 권한을 물으면 허용하세요.",
 ] as const;
 
-/** 자동 펼침: 연결 확인이 실패하면 열고, 사용자가 닫은 뒤에도 새 실패가 있으면 다시 연다. */
-export function createAutoOpen() {
-  let autoOpened = false;
-  let userTouched = false;
-  return {
-    /** 연결 확인 결과가 나올 때마다 호출. "open"이면 펼치고, "close"면 접고, "keep"이면 그대로 둔다. */
-    onResult(ok: boolean): "open" | "close" | "keep" {
-      if (!ok) {
-        autoOpened = true;
-        userTouched = false; // 새 실패는 사용자의 이전 조작을 덮는다
-        return "open";
-      }
-      if (autoOpened && !userTouched) {
-        autoOpened = false;
-        return "close";
-      }
-      return "keep";
-    },
-    /** 사용자가 직접 열거나 닫았을 때 */
-    userToggled(): void {
-      userTouched = true;
-    },
-  };
-}
-
 type Clip = { writeText(t: string): Promise<void> } | undefined;
 
 /** 허용 주소 안내 카드. 글과 코드는 모두 textContent로만 넣는다. */
