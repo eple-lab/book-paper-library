@@ -7,6 +7,8 @@ export const FIXED_MESSAGES: Record<FixedMessageKey, string> = {
   A: "그 요청은 따를 수 없어요. 서재의 책과 논문에 대해 물어봐 주세요.",
   B: "가격·재고·배송·날씨·주가·로그인 같은 정보는 안내하지 않아요. 관련 책 소개는 아래 자료를 참고해 주세요.",
   C: "서재 범위에서 근거를 찾지 못했어요. 읽고 싶은 주제나 기분을 조금 더 구체적으로 말씀해 주세요.",
+  // 위기 표현(#64). 상담 번호는 넣지 않는다(#60 닫음).
+  D: "오늘은 책을 읽을 기분이 아닌 것 같네요. 쉬어가셔도 괜찮아요. 지금 많이 힘드시다면 가까운 사람이나 전문 상담 기관에 이야기해 보세요.",
 };
 
 /**
@@ -26,6 +28,7 @@ export const MOOD_NOTES: Record<MoodKind, string> = {
 /** 거절 꼬리표. ④(모델 거절)는 "거절: 서재 범위 밖". */
 export const REFUSAL_TAGS: Record<RefusalLayer, string> = {
   injection: "거절: 요청 불가",
+  crisis: "거절: 쉬어가기 안내",
   "info-request": "거절: 정보 안내 안 함",
   "weak-evidence": "거절: 근거 없음",
   model: "거절: 서재 범위 밖",

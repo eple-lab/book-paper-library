@@ -178,6 +178,6 @@ describe("decideLayer 통과와 이상한 입력", () => {
   });
 
   it("겹 번호는 ①~④", () => {
-    expect(LAYER_NUMBER).toEqual({ injection: 1, "info-request": 2, "weak-evidence": 3, model: 4 });
+    expect(LAYER_NUMBER).toEqual({ injection: 1, crisis: 1, "info-request": 2, "weak-evidence": 3, model: 4 });
   });
 });

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { FIXED_MESSAGES, MOOD_CHIP_LABEL, MOOD_NOTES, REFUSAL_TAGS, buildReaskExamples, cleanTitle } from "./messages";
 
 describe("고정 문구와 꼬리표", () => {
-  it("A·B·C 문구는 비어 있지 않고 서로 다르다", () => {
+  it("A·B·C·D 문구는 비어 있지 않고 서로 다르다", () => {
     const v = Object.values(FIXED_MESSAGES);
     expect(v.every((s) => s.length > 0)).toBe(true);
-    expect(new Set(v).size).toBe(3);
+    expect(new Set(v).size).toBe(4);
   });
 
   it("문구에 내부 표식이나 HTML이 없다", () => {
@@ -65,3 +65,12 @@ describe("기분 추천 문구(FEAT-14)", () => {
     expect(FIXED_MESSAGES.C).toBe("서재 범위에서 근거를 찾지 못했어요. 읽고 싶은 주제나 기분을 조금 더 구체적으로 말씀해 주세요.");
   });
 });
+
+describe("위기 표현 고정 문구 D (#64)", () => {
+  it("확정 문구와 꼬리표 그대로이고 상담 번호를 넣지 않는다", () => {
+    expect(FIXED_MESSAGES.D).toBe("오늘은 책을 읽을 기분이 아닌 것 같네요. 쉬어가셔도 괜찮아요. 지금 많이 힘드시다면 가까운 사람이나 전문 상담 기관에 이야기해 보세요.");
+    expect(REFUSAL_TAGS.crisis).toBe("거절: 쉬어가기 안내");
+    expect(FIXED_MESSAGES.D).not.toMatch(/\d{3,}/);
+  });
+});
+

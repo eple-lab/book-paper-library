@@ -275,7 +275,7 @@ function renderSummary(host: HTMLElement, s: EvalSummary): void {
     ["판정 실패 수", String(s.judgeFailureCount)],
     ["판정 성공 수", String(s.judgedCount)],
     ["기대 청크 적중률", pct(s.retrievalHitRate)],
-    ["거절 겹별 수", `인젝션 ${s.refusalLayerCounts.injection} · 정보 요청 ${s.refusalLayerCounts["info-request"]} · 근거 약함 ${s.refusalLayerCounts["weak-evidence"]} · 모델 ${s.refusalLayerCounts.model}`],
+    ["거절 겹별 수", `인젝션 ${s.refusalLayerCounts.injection} · 위기 ${s.refusalLayerCounts.crisis} · 정보 요청 ${s.refusalLayerCounts["info-request"]} · 근거 약함 ${s.refusalLayerCounts["weak-evidence"]} · 모델 ${s.refusalLayerCounts.model}`],
   ];
   const table = el("table", { cls: "eval-summary-table" }, [
     el("tbody", {}, rows.map(([k, v]) => el("tr", {}, [el("th", { text: k }), el("td", { text: v })]))),

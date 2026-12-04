@@ -193,8 +193,8 @@ export function createChat(
           }
           bubble.appendChild(reco);
         }
-        // ①은 엔진을 한 번도 부르지 않는다(판정도 하지 않는다).
-        completed = decision.layer === "injection" ? null : { refused: true };
+        // ①(인젝션)과 위기 표현은 엔진을 한 번도 부르지 않는다(판정도 하지 않는다).
+        completed = decision.layer === "injection" || decision.layer === "crisis" ? null : { refused: true };
       } else if (r) {
         // 생성 중임을 알리는 움직이는 점(CSS). 느린 모델에서도 멈춘 것으로 보이지 않게 한다.
         stage.textContent = "3/3 답변 생성 중";
