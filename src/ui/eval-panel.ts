@@ -13,6 +13,8 @@ import { GROUNDED_LABEL, judgeAnswer } from "../judge/judge";
 import type { JudgeInput, JudgeResult } from "../judge/judge";
 import { retrieve } from "../rag";
 import type { Retrieval } from "../rag";
+import { modeLabel, selectQuestions } from "../eval/quick";
+import type { EvalMode } from "../eval/quick";
 import { runEvaluation, summarize } from "../eval/run";
 import type { EvalDeps, EvalProgress, EvalQuestion, EvalResult, EvalSummary } from "../eval/run";
 import type { Chunk } from "../types";
@@ -48,15 +50,54 @@ export interface EvalReport {
   totalQuestions: number;
   summary: EvalSummary;
   results: EvalResult[];
+  /** 실행 모드. 빠른 모드 결과는 일부 문항만 돌린 것이라 전체 결과와 합산·비교하지 않는다. */
+  mode: EvalMode;
+  /** 평가 질문 세트 전체 크기(빠른 모드에서도 전체 크기를 남겨 일부만 돌렸음이 드러나게 한다) */
+  questionSetSize: number;
+}
+
+/** 리포트를 만든다. 키·주소는 넣지 않는다(엔진 종류·모델 이름만). */
+export function buildEvalReport(p: {
+  mode: EvalMode;
+  questionSetSize: number;
+  engine: { kind: string; model: string };
+  results: EvalResult[];
+  generatedAt?: string;
+}): EvalReport {
+  return {
+    generatedAt: p.generatedAt ?? new Date().toISOString(),
+    engine: { kind: p.engine.kind, model: p.engine.model },
+    totalQuestions: p.results.length,
+    summary: summarize(p.results),
+    results: p.results,
+    mode: p.mode,
+    questionSetSize: p.questionSetSize,
+  };
+}
+
+/** 빠른 모드 결과에 붙이는 안내. 전체 모드면 null. */
+export function modeNotice(report: Pick<EvalReport, "mode" | "totalQuestions" | "questionSetSize">): string | null {
+  if (report.mode !== "quick") return null;
+  return `${modeLabel("quick")} 결과입니다(전체 ${report.questionSetSize}문항 중 ${report.totalQuestions}문항). 일부 문항만 돌린 결과라 전체 결과와 합산·비교하지 마세요.`;
 }
 
 export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
-  const questions = opts.questionSet ?? EVAL_QUESTIONS;
+  const allQuestions = opts.questionSet ?? EVAL_QUESTIONS;
+  let mode: EvalMode = "full";
 
   let running = false;
   let controller: AbortController | null = null;
   let lastReport: EvalReport | null = null;
 
+  const quickCount = selectQuestions(allQuestions, "quick").length;
+  const modeSelect = el("select", { attrs: { id: "eval-mode", "aria-label": "실행 모드" } }, [
+    el("option", { text: `${modeLabel("full")} (${allQuestions.length}문항)`, attrs: { value: "full" } }),
+    el("option", { text: `${modeLabel("quick")} (중점 ${quickCount}문항)`, attrs: { value: "quick" } }),
+  ]);
+  modeSelect.addEventListener("change", () => {
+    mode = modeSelect.value === "quick" ? "quick" : "full";
+  });
+  const noticeHost = el("p", { cls: "eval-mode-notice", attrs: { role: "status" } });
   const runBtn = el("button", { text: "평가 실행", attrs: { type: "button", id: "eval-run-btn" } });
   const cancelBtn = el("button", { text: "취소", attrs: { type: "button", id: "eval-cancel-btn", disabled: "" } });
   const downloadBtn = el("button", {
@@ -70,6 +111,7 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
   /** 실행 중에는 실행 버튼 잠금(연타 방지). */
   const updateControls = (): void => {
     runBtn.disabled = running;
+    modeSelect.disabled = running;
     cancelBtn.disabled = !running;
     downloadBtn.disabled = lastReport === null;
   };
@@ -85,10 +127,13 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
     running = true;
     controller = new AbortController();
     const { signal } = controller;
+    const runMode = mode; // 이번 실행의 모드는 시작할 때 고정한다
+    const questions = selectQuestions(allQuestions, runMode);
     updateControls();
     setProgress({ done: 0, total: questions.length, current: 0 });
     tableHost.replaceChildren();
     summaryHost.replaceChildren();
+    noticeHost.textContent = "";
 
     // 앱의 기존 흐름을 그대로 재사용한다: retrieve → buildPrompt → generate → judge.
     const deps: EvalDeps = {
@@ -109,17 +154,16 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
         signal,
         onProgress: setProgress,
       });
-      const summary = summarize(results);
       const { kind, cfg } = opts.settings.get();
       // 키·주소는 넣지 않는다. 엔진 종류와 모델 이름만.
-      lastReport = {
-        generatedAt: new Date().toISOString(),
+      lastReport = buildEvalReport({
+        mode: runMode,
+        questionSetSize: allQuestions.length,
         engine: { kind, model: cfg.model },
-        totalQuestions: results.length,
-        summary,
         results,
-      };
-      renderSummary(summaryHost, summary);
+      });
+      noticeHost.textContent = modeNotice(lastReport) ?? "";
+      renderSummary(summaryHost, lastReport.summary);
       renderResults(tableHost, results);
       if (signal.aborted) {
         setText(`${progressPrefix(results.length, questions.length)} 취소됨 — 지금까지 ${results.length}개 결과를 표시합니다.`);
@@ -148,10 +192,11 @@ export function createEvalPanel(opts: EvalPanelOptions): EvalPanel {
     el("h2", { text: "평가 실행" }),
     el("p", {
       cls: "hint",
-      text: `평가 질문 ${questions.length}개를 현재 엔진·모델로 순차 실행해 답변·판정·성능표를 만듭니다. 합격선은 정하지 않습니다(숫자만).`,
+      text: `평가 질문 ${allQuestions.length}개를 현재 엔진·모델로 순차 실행해 답변·판정·성능표를 만듭니다. 합격선은 정하지 않습니다(숫자만). 빠른 모드는 거절 동작 확인용 중점 문항(${quickCount}개)만 돌리며, 결과를 전체 결과와 합산·비교하지 않습니다.`,
     }),
-    el("div", { cls: "actions" }, [runBtn, cancelBtn, downloadBtn]),
+    el("div", { cls: "actions" }, [modeSelect, runBtn, cancelBtn, downloadBtn]),
     progress,
+    noticeHost,
     summaryHost,
     tableHost,
   ]);
@@ -275,7 +320,7 @@ function downloadJson(report: EvalReport): void {
   try {
     const a = document.createElement("a");
     a.href = url;
-    a.download = `eval-results-${report.generatedAt.replace(/[:.]/g, "-")}.json`;
+    a.download = `eval-results-${report.mode}-${report.generatedAt.replace(/[:.]/g, "-")}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
