@@ -202,3 +202,35 @@ progress { width: 100%; max-width: 320px; }
 }
 .log:empty { display: none; }
 .vllm-options[hidden] { display: none; }
+
+/* 헤더의 엔진 상태 알약(버튼) */
+.pill-btn { padding: 0; border: 0; background: none; border-radius: 999px; cursor: pointer; }
+.pill-btn:hover .status, .pill-btn:focus-visible .status { border-color: var(--mint); }
+.pill-btn:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* 연결 실패 배너의 버튼들 */
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; flex: none; }
+.banner-actions button { white-space: nowrap; }
+.banner-actions [hidden] { display: none; }
+@media (max-width: 600px) { .banner { flex-direction: column; align-items: stretch; } .banner-actions { justify-content: flex-start; } }
+
+/* 공용 팝업 */
+.backdrop { position: fixed; inset: 0; background: rgba(4, 10, 20, 0.6); z-index: 30; }
+.backdrop[hidden] { display: none; }
+.modal { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 32px)); max-height: min(82vh, 720px); overflow: auto; background: var(--bg-2); color: var(--fg); border: 1px solid var(--line-2); border-radius: 16px; padding: 24px; }
+.modal[hidden] { display: none; }
+.modal:focus { outline: none; }
+.modal h2 { margin: 6px 0 12px; font-size: 21px; }
+.modal .x { position: absolute; top: 14px; right: 14px; }
+.modal .settings { margin: 0; padding: 0; border: 0; background: none; }
+.modal .library { margin: 8px 0; }
+.modal .outside.box { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-top: 12px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tab { border: 1px solid var(--line-2); background: none; border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
+.tab.on { background: var(--mint); border-color: var(--mint); color: var(--mint-ink); }
+.btn-link { border: 0; background: none; padding: 0; color: var(--mint); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.dev-eval { margin-top: 18px; }
+.dev-eval > summary { cursor: pointer; color: var(--faint); font-size: 13px; }
+.dev-eval .eval-panel { margin-top: 10px; overflow-x: auto; }
+.dev-eval .eval-panel h2 { font-size: 16px; margin: 0 0 6px; }
+.modal .origin-guide { margin: 0; }

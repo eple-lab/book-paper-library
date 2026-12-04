@@ -5,6 +5,7 @@ import { createChat } from "./ui/chat";
 import { storeSafeReason } from "./embedding";
 import type { QueryEmbedder, Vectorstore } from "./embedding";
 import { el } from "./ui/dom";
+import { createModal } from "./ui/modal";
 import { createEvalPanel } from "./ui/eval-panel";
 import { renderLibrary } from "./ui/library";
 import { loadTheme, nextTheme, saveTheme, themeButtonText } from "./ui/theme";
@@ -17,6 +18,9 @@ const app = document.getElementById("app");
 if (!app) throw new Error("#app not found");
 
 const statusEl = el("span", { cls: "status", text: "엔진: 확인 전", attrs: { role: "status" } });
+// 상태 알약을 누르면 엔진 설정 팝업이 열린다.
+const statusPill = el("button", { cls: "pill-btn", attrs: { type: "button", title: "엔진 설정" } }, [statusEl]);
+statusPill.addEventListener("click", () => engineModal.open());
 
 // 테마: 이 탭 안(sessionStorage)에서만 유지한다.
 let themeStore: Storage | null = null;
@@ -29,9 +33,11 @@ let theme: Theme = loadTheme(themeStore);
 document.documentElement.dataset.theme = theme;
 const banner = el("div", { cls: "banner", attrs: { role: "alert", hidden: "" } });
 const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" } });
+const engineBtn = el("button", { text: "엔진 설정", attrs: { type: "button" } });
+// 허용 주소(OLLAMA_ORIGINS) 안내는 Ollama가 연결되지 않을 때만 연결 실패 배너에서 연다.
+const helpBtn = el("button", { text: "연결 방법 보기", attrs: { type: "button", hidden: "" } });
 const bannerText = el("span");
-banner.append(bannerText, retryBtn);
-const guideHost = el("div", { cls: "guide-host" });
+banner.append(bannerText, el("div", { cls: "banner-actions" }, [retryBtn, engineBtn, helpBtn]));
 // 벡터 파일이 없거나 틀려 키워드(BM25)로만 찾을 때 눈에 띄게 알린다(안전 모드일 때만 보인다).
 const safeBanner = el("div", {
   cls: "safe-banner",
@@ -60,16 +66,34 @@ function showBanner(text: string | null): void {
   banner.removeAttribute("hidden");
 }
 
-function updateGuide(r: ConnectionResult | null): void {
-  // OLLAMA_ORIGINS 안내는 Ollama일 때만 보인다(vLLM 등에는 맞지 않는다).
-  if (settings.get().kind !== "ollama" || !shouldShowOriginGuide(r)) {
-    guideHost.replaceChildren();
+// 연결 방법 팝업: Ollama일 때 OS별 허용 주소 명령을 보인다(vLLM 등에는 맞지 않는다).
+const helpModal = createModal({ eyebrow: "Connect", title: "엔진 연결하기" });
+function renderHelp(): void {
+  if (settings.get().kind !== "ollama") {
+    helpModal.body.replaceChildren(
+      el("p", { cls: "scope", text: "허용 주소(OLLAMA_ORIGINS) 안내는 Ollama에만 쓰여요. 서버가 켜져 있는지, 주소와 접속 키가 맞는지 확인해 주세요." }),
+    );
     return;
   }
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  guideHost.replaceChildren(
-    renderOriginGuide({ origin: location.origin, os: detectOs(nav), onRetry: () => checkBtn()?.click() }),
+  helpModal.body.replaceChildren(
+    renderOriginGuide({
+      origin: location.origin,
+      os: detectOs(nav),
+      onRetry: () => {
+        helpModal.close();
+        checkBtn()?.click();
+      },
+    }),
   );
+}
+const openHelp = () => {
+  renderHelp();
+  helpModal.open();
+};
+function updateGuide(r: ConnectionResult | null): void {
+  if (settings.get().kind === "ollama" && shouldShowOriginGuide(r)) helpBtn.removeAttribute("hidden");
+  else helpBtn.setAttribute("hidden", "");
 }
 
 const settings = createSettingsPanel((r: ConnectionResult | null) => {
@@ -111,16 +135,28 @@ settings.onChange(() => {
 
 const checkBtn = (): HTMLButtonElement | null => settings.root.querySelector<HTMLButtonElement>("#check-btn");
 retryBtn.addEventListener("click", () => checkBtn()?.click());
+engineBtn.addEventListener("click", () => engineModal.open());
+helpBtn.addEventListener("click", openHelp);
 
-// 헤더 버튼
-const iconBtn = (text: string, title: string, onClick: () => void): HTMLButtonElement => {
-  const b = el("button", { cls: "icon-btn", text, attrs: { type: "button", title, "aria-label": title } });
-  b.addEventListener("click", onClick);
-  return b;
-};
-const aboutBox = el("details", { cls: "about" }, [
-  // 소개·자료 범위·범위 밖 안내는 기본 접힘. details/summary라 키보드(Enter·Space)로 열고 닫는다.
-  el("summary", { text: "이 서재는 어떻게 쓰나요? (소개 · 자료 범위 · 범위 밖)" }),
+// 엔진 설정 팝업: 설정 입력칸, 연결 확인, 개발자용 평가 실행.
+const engineModal = createModal({ eyebrow: "Engine", title: "엔진 설정" });
+const helpLink = el("button", { cls: "btn-link", text: "연결이 안 되나요?", attrs: { type: "button" } });
+helpLink.addEventListener("click", openHelp);
+const evalPanel = createEvalPanel({
+  settings,
+  embedder: lazyEmbedder,
+  getChunks: () => currentChunks,
+  getStore: () => currentStore,
+});
+engineModal.body.append(
+  settings.root,
+  el("div", { cls: "row" }, [helpLink]),
+  el("details", { cls: "dev-eval" }, [el("summary", { text: "개발자용 · 평가 실행" }), evalPanel.root]),
+);
+
+// 서재 안내 팝업: 소개·자료 범위·목록(전체/책/논문)·범위 밖 안내.
+const libraryModal = createModal({ eyebrow: "About", title: "이 서재는 이렇게 써요" });
+libraryModal.body.append(
   el("p", {
     cls: "intro",
     text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
@@ -128,14 +164,18 @@ const aboutBox = el("details", { cls: "about" }, [
   scope,
   libraryHost,
   el("p", {
-    cls: "outside",
+    cls: "outside box",
     text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
   }),
-]);
-const openAbout = () => {
-  aboutBox.open = true;
-  aboutBox.scrollIntoView({ block: "nearest" });
+);
+
+// 헤더 버튼
+const iconBtn = (text: string, title: string, onClick: () => void): HTMLButtonElement => {
+  const b = el("button", { cls: "icon-btn", text, attrs: { type: "button", title, "aria-label": title } });
+  b.addEventListener("click", onClick);
+  return b;
 };
+const openAbout = () => libraryModal.open();
 const themeBtn = iconBtn(themeButtonText(theme), "밝게/어둡게", () => {
   theme = nextTheme(theme);
   document.documentElement.dataset.theme = theme;
@@ -202,7 +242,7 @@ app.append(
     el("div", { cls: "top-in" }, [
       el("div", { cls: "logo" }, [el("i", { text: "b", attrs: { "aria-hidden": "true" } }), document.createTextNode("책논서재")]),
       el("div", { cls: "sp" }),
-      statusEl,
+      statusPill,
       iconBtn("i", "서재 안내", openAbout),
       themeBtn,
       resetBtn,
@@ -211,17 +251,7 @@ app.append(
   el("main", { cls: "page" }, [
   safeBanner,
   banner,
-  guideHost,
   hero,
-  aboutBox,
-  settings.root,
-  // F-10 평가 실행 패널 (최소 연결)
-  createEvalPanel({
-    settings,
-    embedder: lazyEmbedder,
-    getChunks: () => currentChunks,
-    getStore: () => currentStore,
-  }).root,
   ]),
 );
 
