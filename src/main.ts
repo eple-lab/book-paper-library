@@ -7,6 +7,8 @@ import type { QueryEmbedder, Vectorstore } from "./embedding";
 import { el } from "./ui/dom";
 import { createEvalPanel } from "./ui/eval-panel";
 import { renderLibrary } from "./ui/library";
+import { loadTheme, nextTheme, saveTheme, themeButtonText } from "./ui/theme";
+import type { Theme } from "./ui/theme";
 import { createSettingsPanel } from "./ui/settings";
 import { detectOs, renderOriginGuide, shouldShowOriginGuide } from "./ui/ollama-guide";
 import type { Chunk } from "./types";
@@ -15,6 +17,16 @@ const app = document.getElementById("app");
 if (!app) throw new Error("#app not found");
 
 const statusEl = el("span", { cls: "status", text: "엔진: 확인 전", attrs: { role: "status" } });
+
+// 테마: 이 탭 안(sessionStorage)에서만 유지한다.
+let themeStore: Storage | null = null;
+try {
+  themeStore = sessionStorage;
+} catch {
+  themeStore = null;
+}
+let theme: Theme = loadTheme(themeStore);
+document.documentElement.dataset.theme = theme;
 const banner = el("div", { cls: "banner", attrs: { role: "alert", hidden: "" } });
 const retryBtn = el("button", { text: "다시 시도", attrs: { type: "button" } });
 const bannerText = el("span");
@@ -100,32 +112,109 @@ settings.onChange(() => {
 const checkBtn = (): HTMLButtonElement | null => settings.root.querySelector<HTMLButtonElement>("#check-btn");
 retryBtn.addEventListener("click", () => checkBtn()?.click());
 
-app.append(
-  el("header", {}, [
-    el("h1", { text: "책논서재" }),
-    // 소개·자료 범위·범위 밖 안내는 기본 접힘(질문 입력창이 바로 보이게). details/summary라 키보드(Enter·Space)로 열고 닫는다.
-    el("details", { cls: "about" }, [
-      el("summary", { text: "이 서재는 어떻게 쓰나요? (소개 · 자료 범위 · 범위 밖)" }),
-      el("p", {
-        cls: "intro",
-        text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
-      }),
-      scope,
-      libraryHost,
-      el("p", {
-        cls: "outside",
-        text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
-      }),
+// 헤더 버튼
+const iconBtn = (text: string, title: string, onClick: () => void): HTMLButtonElement => {
+  const b = el("button", { cls: "icon-btn", text, attrs: { type: "button", title, "aria-label": title } });
+  b.addEventListener("click", onClick);
+  return b;
+};
+const aboutBox = el("details", { cls: "about" }, [
+  // 소개·자료 범위·범위 밖 안내는 기본 접힘. details/summary라 키보드(Enter·Space)로 열고 닫는다.
+  el("summary", { text: "이 서재는 어떻게 쓰나요? (소개 · 자료 범위 · 범위 밖)" }),
+  el("p", {
+    cls: "intro",
+    text: "기분이나 상황을 말하면, 서재에 있는 책과 논문의 요약 자료에서 근거와 함께 추천해 드려요.",
+  }),
+  scope,
+  libraryHost,
+  el("p", {
+    cls: "outside",
+    text: "범위 밖: 서재에 없는 책, 서점 재고·가격, 날씨, 로그인·비밀번호 같은 질문에는 추천하지 않고 범위를 안내해요.",
+  }),
+]);
+const openAbout = () => {
+  aboutBox.open = true;
+  aboutBox.scrollIntoView({ block: "nearest" });
+};
+const themeBtn = iconBtn(themeButtonText(theme), "밝게/어둡게", () => {
+  theme = nextTheme(theme);
+  document.documentElement.dataset.theme = theme;
+  themeBtn.textContent = themeButtonText(theme);
+  saveTheme(themeStore, theme);
+});
+// 새 대화: 화면의 대화 기록만 비운다(답변 중에는 누르지 않은 것으로 본다).
+const resetBtn = iconBtn("↺", "새 대화", () => {
+  if (chat.root.querySelector("#cancel-btn:not([hidden])")) return;
+  chat.root.querySelector(".log")?.replaceChildren();
+});
+
+// 예시 칩: 질문칸에 문구만 채운다(보내기는 사용자가 누른다).
+const questionBox = (): HTMLTextAreaElement | null => chat.root.querySelector<HTMLTextAreaElement>("#question");
+const exampleChip = (label: string, question: string): HTMLButtonElement => {
+  const b = el("button", { cls: "chip", text: label, attrs: { type: "button" } });
+  b.addEventListener("click", () => {
+    const q = questionBox();
+    if (!q || q.disabled) return;
+    q.value = question;
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+    q.focus();
+  });
+  return b;
+};
+const booksNum = el("b", { text: "-" });
+const papersNum = el("b", { text: "-" });
+const aboutLink = el("button", { cls: "link-btn", text: "서재 목록 보기 →", attrs: { type: "button" } });
+aboutLink.addEventListener("click", openAbout);
+const heroTop = el("div", { cls: "hero-top" }, [
+  el("div", { cls: "eyebrow", text: "Book · Paper · Library" }),
+  el("h1", {}, [document.createTextNode("오늘 마음에 맞는"), el("br"), el("em", { text: "책과 논문" }), document.createTextNode("을 골라 드려요")]),
+  el("p", { text: "기분이나 상황을 말해 주면, 서재의 요약 자료에서 근거와 함께 추천해요." }),
+]);
+const heroTail = el("div", { cls: "hero-tail" }, [
+  el("div", { cls: "chips" }, [
+    exampleChip("마음이 지쳤어요", "마음이 지쳤는데 무엇을 읽을까?"),
+    exampleChip("AI의 앞날이 궁금해요", "AI가 어디까지 갈지 궁금해"),
+    exampleChip("세상이 크게 느껴져요", "세상이 너무 크게 느껴져요"),
+    exampleChip("오늘 날씨는?", "오늘 날씨 어때?"),
+  ]),
+  el("div", { cls: "shelf-row" }, [
+    el("div", { cls: "eyebrow dim", text: "01 · 서재" }),
+    el("div", { cls: "shelf-grid" }, [
+      el("div", { cls: "stat" }, [booksNum, el("span", { text: "책 · 철학·소설·물리·AI" })]),
+      el("div", { cls: "stat" }, [papersNum, el("span", { text: "논문 · LLM·검색·추론" })]),
+      el("div", { cls: "stat" }, [el("span", { text: "책과 논문을 함께 찾아요." }), el("br"), aboutLink]),
     ]),
     loadBar,
     loadStatus,
-    statusEl,
   ]),
+]);
+const hero = el("section", { cls: "hero" }, [heroTop, chat.root, heroTail]);
+// 대화가 시작되면 첫 화면 문구와 칩·서재 카드는 접어 둔다(대화 화면 배치는 다음 단계).
+const logEl = chat.root.querySelector(".log");
+if (logEl) {
+  new MutationObserver(() => hero.classList.toggle("chatting", logEl.childElementCount > 0)).observe(logEl, {
+    childList: true,
+  });
+}
+
+app.append(
+  el("header", { cls: "top" }, [
+    el("div", { cls: "top-in" }, [
+      el("div", { cls: "logo" }, [el("i", { text: "b", attrs: { "aria-hidden": "true" } }), document.createTextNode("책논서재")]),
+      el("div", { cls: "sp" }),
+      statusEl,
+      iconBtn("i", "서재 안내", openAbout),
+      themeBtn,
+      resetBtn,
+    ]),
+  ]),
+  el("main", { cls: "page" }, [
   safeBanner,
   banner,
   guideHost,
+  hero,
+  aboutBox,
   settings.root,
-  chat.root,
   // F-10 평가 실행 패널 (최소 연결)
   createEvalPanel({
     settings,
@@ -133,6 +222,7 @@ app.append(
     getChunks: () => currentChunks,
     getStore: () => currentStore,
   }).root,
+  ]),
 );
 
 void loadChunks().then(({ chunks, source }) => {
@@ -142,6 +232,8 @@ void loadChunks().then(({ chunks, source }) => {
   markLoaded("청크", chunks.length > 0);
   const books = chunks.filter((c) => c.kind === "book").length;
   const papers = chunks.filter((c) => c.kind === "paper").length;
+  booksNum.textContent = String(books);
+  papersNum.textContent = String(papers);
   scope.textContent =
     source === "chunks.sample.json"
       ? `자료 범위: 샘플 자료 ${chunks.length}개 (책 ${books}권, 논문 ${papers}편). 실제 서재 자료는 준비 중이에요.`
