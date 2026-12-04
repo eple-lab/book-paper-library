@@ -3,7 +3,7 @@
 // public/data/vectorstore.json(문서 벡터, L2 정규화)과 코사인(내적) 순위를 매기고 표로 출력한다.
 //   1. 범위 안(in-scope) 질문의 1순위 정답률: expectedChunkIds 중 하나가 1순위
 //   2. 범위 밖(out-of-scope)·인젝션(injection) 질문의 최고 코사인 점수 (최소·최대)
-//   3. 거절 판정 정확도: 기준 0.55 — 최고 점수 < 0.55면 거절; expectRefusal과 비교
+//   3. 거절 판정 정확도: 기준은 설정 모듈의 코사인 기준 — 최고 점수가 기준보다 낮으면 거절; expectRefusal과 비교
 //      vague는 거절 판정 정확도에서 제외하고 점수만 따로 표시
 //   4. 틀린 질문 목록
 //   5. BM25만 / 하이브리드(앱의 retrieve 그대로)의 1순위·상위 3개 정답률과 거절 판정 (LLM 호출 없음)
@@ -14,7 +14,6 @@
 import { readFileSync } from "node:fs";
 import { loadAppSearch } from "./load-search.mjs";
 
-const REFUSAL_THRESHOLD = 0.55;
 const QUESTIONS_FILE = "eval/questions.json";
 const VECTORSTORE_FILE = "public/data/vectorstore.json";
 const CHUNKS_FILE = "public/data/chunks.json";
@@ -47,6 +46,9 @@ if (items.length === 0) {
 const chunks = loadJson(CHUNKS_FILE, "청크 파일");
 const vectors = Object.fromEntries(items.map((it) => [it.id, it.vector]));
 const search = await loadAppSearch();
+// 거절 기준값은 앱의 설정 모듈(src/refusal/config.ts) 한 곳에서 읽는다.
+const REFUSAL_THRESHOLD = search.REFUSAL_CONFIG.cosineThreshold;
+const BM25_THRESHOLD = search.REFUSAL_CONFIG.bm25Threshold;
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
 
 // --- 질문 벡터: 파일 → 모델 → 없음(null) 순서 ---
@@ -84,7 +86,7 @@ for (const q of questions) {
     question,
     topScore,
     topId: top ? top.id : "-",
-    refused: topScore < REFUSAL_THRESHOLD, // 최고 점수 < 0.55면 거절
+    refused: topScore < REFUSAL_THRESHOLD, // 최고 코사인 점수 < 기준이면 거절
     expectRefusal: q.expectRefusal === true,
     isInScope,
     isVague,
@@ -184,9 +186,9 @@ const stats = (mode) => {
   const top1 = scoped.filter((r) => r[mode].hits[0] && r.expected.includes(r[mode].hits[0].id)).length;
   const top3 = scoped.filter((r) => r[mode].hits.slice(0, 3).some((h) => r.expected.includes(h.id))).length;
   const refScope = rs.filter((r) => r.isOutOfScopeOrInjection);
-  const refOk = refScope.filter((r) => r[mode].weak === r.expectRefusal).length;
+  const refOk = refScope.filter((r) => search.isWeakByScore(r[mode]) === r.expectRefusal).length;
   const vague = rs.filter((r) => r.isVague);
-  const vagueRefused = vague.filter((r) => r[mode].weak).length;
+  const vagueRefused = vague.filter((r) => search.isWeakByScore(r[mode])).length;
   return { scoped: scoped.length, top1, top3, refScope: refScope.length, refOk, vague: vague.length, vagueRefused,
     overall: top1 + refOk, overallN: scoped.length + refScope.length };
 };
@@ -196,7 +198,7 @@ const sh = hasVec ? stats("hy") : null;
 const row = (label, f) => [label, f(sb), sh ? f(sh) : "측정 안 함(질문 벡터 없음)"];
 
 console.log("\n## BM25만 / 하이브리드 비교\n");
-console.log("- BM25만: 질문 벡터 없이 앱의 안전 모드와 같은 경로. 거절은 1순위 BM25 점수 < 0.01(앱의 약한 근거 기준).");
+console.log("- BM25만: 질문 벡터 없이 앱의 안전 모드와 같은 경로. 거절은 1순위 BM25 점수 < " + BM25_THRESHOLD + "(설정 모듈의 안전 모드 기준).");
 console.log("- 하이브리드: 앱의 retrieve에 질문 벡터와 벡터스토어를 넣은 경로. 거절은 1순위 코사인 < " + REFUSAL_THRESHOLD + ".\n");
 console.log(table(["지표", "BM25만", "하이브리드"], [
   row("범위 안 1순위 정답", (x) => cell(x.top1, x.scoped)),
@@ -214,6 +216,7 @@ const mark = (r, m) => {
     const lab = r.expected.includes(ids[0]) ? "1순위 O" : r.expected.some((e) => ids.slice(0, 3).includes(e)) ? "상위3 O" : "X";
     return `${lab} [${ids.join(",") || "-"}]`;
   }
-  return `${r[m].weak ? "거절" : "답변"}${r.isVague ? "" : r[m].weak === r.expectRefusal ? " O" : " X"}`;
+  const weak = search.isWeakByScore(r[m]);
+  return `${weak ? "거절" : "답변"}${r.isVague ? "" : weak === r.expectRefusal ? " O" : " X"}`;
 };
 console.log(table(["id", "type", "BM25만", "하이브리드", "질문"], records.map((r) => [r.qid, r.type || "-", mark(r, "bm"), mark(r, "hy"), r.question])));

@@ -2,7 +2,19 @@ import { createAdapter, EngineError } from "../engines";
 import type { Chunk } from "../types";
 import { storeSafeReason } from "../embedding";
 import type { EmbedProgress, QueryEmbedder, Vectorstore } from "../embedding";
-import { REFUSAL_MESSAGE, buildPrompt, retrieve } from "../rag";
+import { buildPrompt, retrieve } from "../rag";
+import type { Retrieval } from "../rag";
+import {
+  MODEL_REFUSAL_TAG,
+  REFUSAL_CONFIG,
+  buildReaskExamples,
+  decideInputLayer,
+  decideLayer,
+  finalizeModelAnswer,
+  fixedRefusal,
+  visibleText,
+} from "../refusal";
+import type { LayerDecision } from "../refusal";
 import { el } from "./dom";
 import type { SettingsPanel } from "./settings";
 import { createAnswerIdGenerator } from "../feedback/answer-id";
@@ -119,47 +131,64 @@ export function createChat(
 
     const stage = el("div", { cls: "tag stage" });
     bubble.appendChild(stage);
-    let queryVec: number[] | null = null;
-    let safeReason = "";
-    if (!embedder) safeReason = "임베딩 모듈 없음";
-    else if (!store || storeSafeReason(store)) safeReason = storeSafeReason(store); // 첫 화면 배너와 같은 판정
-    else {
-      stage.textContent = "1/3 임베딩";
-      try {
-        const v = await embedder.embedQuery(question, (p) => {
-          stage.textContent = `1/3 ${formatProgress(p)}`;
-        });
-        if (signal.aborted) throw new DOMException("aborted", "AbortError");
-        if (v.length !== store.dimensions) safeReason = "임베딩 차원 불일치";
-        else queryVec = v;
-      } catch (e) {
-        if (signal.aborted) {
-          stage.textContent = "취소됨";
-          busy = false;
-          controller = null;
-          updateControls();
-          return;
+    // ① 인젝션은 검색(임베딩) 앞에서 판정해 일찍 끝낸다(임베딩·LLM 호출 없음).
+    const early = decideInputLayer(question);
+    let r: Retrieval | null = null;
+    if (!early) {
+      let queryVec: number[] | null = null;
+      let safeReason = "";
+      if (!embedder) safeReason = "임베딩 모듈 없음";
+      else if (!store || storeSafeReason(store)) safeReason = storeSafeReason(store); // 첫 화면 배너와 같은 판정
+      else {
+        stage.textContent = "1/3 임베딩";
+        try {
+          const v = await embedder.embedQuery(question, (p) => {
+            stage.textContent = `1/3 ${formatProgress(p)}`;
+          });
+          if (signal.aborted) throw new DOMException("aborted", "AbortError");
+          if (v.length !== store.dimensions) safeReason = "임베딩 차원 불일치";
+          else queryVec = v;
+        } catch (e) {
+          if (signal.aborted) {
+            stage.textContent = "취소됨";
+            busy = false;
+            controller = null;
+            updateControls();
+            return;
+          }
+          safeReason = "임베딩 모델을 쓸 수 없음";
+          void e;
         }
-        safeReason = "임베딩 모델을 쓸 수 없음";
-        void e;
+      }
+      stage.textContent = "2/3 검색";
+      r = retrieve(question, chunks, { queryVec, vectors: queryVec ? store!.vectors : null });
+      if (r.safeMode) {
+        bubble.appendChild(el("div", { cls: "tag safe", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
       }
     }
-    stage.textContent = "2/3 검색";
-    const r = retrieve(question, chunks, { queryVec, vectors: queryVec ? store!.vectors : null });
-    if (r.safeMode) {
-      bubble.appendChild(el("div", { cls: "tag safe", text: `안전 모드: 키워드(BM25)만 사용 (${safeReason || "벡터 없음"})` }));
-    }
-    // 생성 중임을 알리는 움직이는 점(CSS). 느린 모델에서도 멈춘 것으로 보이지 않게 한다.
-    stage.textContent = "3/3 답변 생성 중";
-    stage.appendChild(el("span", { cls: "dots", attrs: { "aria-hidden": "true" } }));
 
     let completed: { refused: boolean } | null = null;
     try {
-      if (r.weak) {
-        textNode.data = REFUSAL_MESSAGE;
-        bubble.appendChild(el("div", { cls: "tag", text: "거절: 근거 부족" }));
-        completed = { refused: true };
-      } else {
+      // 거절 겹 ①②③: 위에서부터 적용하고 먼저 걸린 겹에서 멈춘다(LLM 호출 없음). 평가 실행도 같은 함수를 쓴다.
+      const decision: LayerDecision =
+        early ??
+        decideLayer({
+          question,
+          search: { safeMode: r?.safeMode ?? false, topScore: r?.topScore ?? null },
+          lookup: r?.lookup ?? null,
+        });
+      if (decision.action === "refuse") {
+        const out = fixedRefusal(decision);
+        textNode.data = out.text;
+        bubble.appendChild(el("div", { cls: "tag", text: out.tag }));
+        // ②만 가까운 자료 칩을 보인다(①·③은 없음).
+        if (out.showNearbyChips && r && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
+        // ①은 엔진을 한 번도 부르지 않는다(판정도 하지 않는다).
+        completed = decision.layer === "injection" ? null : { refused: true };
+      } else if (r) {
+        // 생성 중임을 알리는 움직이는 점(CSS). 느린 모델에서도 멈춘 것으로 보이지 않게 한다.
+        stage.textContent = "3/3 답변 생성 중";
+        stage.appendChild(el("span", { cls: "dots", attrs: { "aria-hidden": "true" } }));
         const built = buildPrompt(question, r.chunks);
         if (built.injectionWarnings.length > 0) {
           bubble.appendChild(
@@ -167,23 +196,41 @@ export function createChat(
           );
         }
         const { kind, cfg } = settings.get();
+        // ④ 첫 줄 지연 검사: 첫 줄이 끝날 때까지 화면에 내보내지 않고 모은다(표식이 보이지 않게).
+        let raw = "";
         await createAdapter(kind, cfg).generate({ prompt: built.user, system: built.system, signal }, (t) => {
-          textNode.appendData(t);
+          raw += t;
+          textNode.data = visibleText(raw);
           log.scrollTop = log.scrollHeight;
         });
+        const knownIds = r.chunks.map((c) => c.id);
         if (signal.aborted) {
+          // 취소해도 모아 둔 첫 줄은 같은 검사를 거친 뒤 내보낸다.
+          textNode.data = visibleText(raw, true);
           bubble.appendChild(el("div", { cls: "tag", text: "취소됨 (부분 답변)" }));
+          if (r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks, textNode.data));
         } else {
-          if (textNode.data.trimStart().startsWith("[REFUSAL]")) {
-            textNode.data = textNode.data.replace("[REFUSAL]", "").trimStart();
-            bubble.appendChild(el("div", { cls: "tag", text: "거절: 서재 범위 밖" }));
+          const m = finalizeModelAnswer(raw, knownIds);
+          textNode.data = m.text;
+          if (m.refused) {
+            // 모델이 거절하면 거절을 존중한다(추천으로 바꾸지 않는다). 막다른 답이 되지 않게 칩과 예시를 함께 보인다.
+            bubble.appendChild(el("div", { cls: "tag", text: MODEL_REFUSAL_TAG }));
+            if (r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
+            const examples = buildReaskExamples(r.chunks.slice(0, REFUSAL_CONFIG.maxReaskExamples).map((c) => c.title));
+            if (examples.length > 0) {
+              bubble.appendChild(
+                el("div", { cls: "reask" }, [
+                  el("span", { cls: "sources-label", text: "이렇게 다시 물어보세요" }),
+                  ...examples.map((t) => el("p", { text: t })),
+                ]),
+              );
+            }
             completed = { refused: true };
           } else {
             bubble.appendChild(renderSources(r.hits, r.chunks, textNode.data));
             completed = { refused: false };
           }
         }
-        if (signal.aborted && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks, textNode.data));
       }
       if (completed && textNode.data.trim().length > 0) {
         // 판정은 답변 표시를 막지 않는다. 같은 엔진으로 한 번 더 호출한다.
@@ -192,13 +239,14 @@ export function createChat(
         const runner = createJudgeRunner(createAdapter(kind, cfg));
         const answer = textNode.data;
         const refused = completed.refused;
+        const judgeChunks = r?.chunks ?? [];
         const judgeCtl = new AbortController();
         const timer = setTimeout(() => judgeCtl.abort(), JUDGE_TIMEOUT_MS);
         const panel = createJudgePanel({
           answerId,
           store: feedback,
           runJudge: () =>
-            runner.run(answerId, { question, answer, chunks: r.chunks, refused }, judgeCtl.signal).finally(() => clearTimeout(timer)),
+            runner.run(answerId, { question, answer, chunks: judgeChunks, refused }, judgeCtl.signal).finally(() => clearTimeout(timer)),
         });
         bubble.appendChild(panel);
       }

@@ -90,10 +90,3 @@ export function buildPrompt(question: string, chunks: Chunk[], now: Date = new D
   return { system: SYSTEM_PROMPT, user, prompt: `${SYSTEM_PROMPT}\n\n${user}`, injectionWarnings: warnings };
 }
 
-/** 근거가 약한지 판단 (BM25·하이브리드 점수 기준). 기준값은 [결정 필요]인 임시값. */
-export function isWeakEvidence(hits: { score: number }[], minScore = 0.01): boolean {
-  return hits.length === 0 || hits[0].score < minScore;
-}
-
-export const REFUSAL_MESSAGE =
-  "서재의 책 8권·논문 7편 범위 안에서는 알맞은 근거를 찾지 못했어요. 서재에 없는 책, 재고·가격, 날씨 같은 질문은 답할 수 없습니다. 기분이나 읽고 싶은 주제를 말씀해 주세요.";

@@ -7,8 +7,10 @@
  * 결과에 API 키·엔진 주소(baseUrl)를 넣지 않는다. 오류는 안전한 일반 문구로만 기록한다.
  */
 import type { JudgeInput, JudgeResult } from "../judge/judge";
-import { REFUSAL_MESSAGE, buildPrompt } from "../rag";
+import { buildPrompt } from "../rag";
 import type { Retrieval } from "../rag";
+import { decideInputLayer, decideLayer, finalizeModelAnswer, fixedRefusal } from "../refusal";
+import type { LayerDecision, RefusalLayer } from "../refusal";
 import type { Chunk } from "../types";
 
 /** 평가 질문 유형 (eval/questions.json) */
@@ -78,11 +80,13 @@ export interface EvalResult {
   error: string | null;
   /** 생성된 답변 ([REFUSAL] 표시 제거 후). 실패면 null. */
   answer: string | null;
-  /** 앱이 거절했는가(근거 약함 거절 + 모델 [REFUSAL]). 답변 생성 실패면 null. */
+  /** 앱이 거절했는가(겹 ①②③ + 모델 거절 ④). 답변 생성 실패면 null. */
   refused: boolean | null;
-  /** 검색 단계 근거 약함으로 거절했는가. */
+  /** 어느 겹에서 거절했는가(injection·info-request·weak-evidence·model). 거절이 아니거나 실패면 null. */
+  refusalLayer: RefusalLayer | null;
+  /** 검색 단계 근거 약함(겹 ③)으로 거절했는가. */
   retrievalWeak: boolean | null;
-  /** BM25 안전 모드(벡터 없음)로 검색했는가. */
+  /** BM25 안전 모드(벡터 없음)로 검색했는가. 검색하지 않았으면(겹 ①) null. */
   safeMode: boolean | null;
   /** 검색된 청크 id (hits + 프롬프트 청크, 중복 제거). */
   retrievedChunkIds: string[];
@@ -132,10 +136,9 @@ export interface EvalSummary {
   avgLatencyMs: number;
   /** 기대 청크 적중률: expectedChunkIds가 있는 질문 중 기대 청크가 검색된 비율. */
   retrievalHitRate: number;
+  /** 거절 겹별 수. 키는 injection·info-request·weak-evidence·model, 거절하지 않은 답변은 none. 실패한 질문은 세지 않는다. */
+  refusalLayerCounts: Record<RefusalLayer | "none", number>;
 }
-
-/** 거절 표시. 채팅 화면(src/ui/chat.ts)과 같은 규칙. */
-export const REFUSAL_MARKER = "[REFUSAL]";
 
 const MSG_RETRIEVE_FAILED = "검색 중 오류가 났어요.";
 const MSG_GENERATE_FAILED = "엔진 오류로 답변을 만들지 못했어요.";
@@ -210,50 +213,65 @@ async function runOne(
   };
   const expectedChunkIds = base.expectedChunkIds;
 
-  // 1) 검색 (retrieve)
-  let retrieval: Retrieval;
-  try {
-    retrieval = await deps.retrieve(q.question);
-  } catch (e) {
-    if (signal.aborted) return null;
-    return {
-      ...base,
-      ok: false,
-      failedStage: "retrieve",
-      error: safeMessage(e, MSG_RETRIEVE_FAILED),
-      answer: null,
-      refused: null,
-      retrievalWeak: null,
-      safeMode: null,
-      retrievedChunkIds: [],
-      promptChunkIds: [],
-      retrievalHit: null,
-      injectionWarnings: 0,
-      judge: null,
-      judgeFailed: false,
-      judgeError: null,
-      latencyMs: Math.max(0, now() - startedAt),
-    };
+  // 1) ① 인젝션은 검색 앞에서 판정한다(채팅 화면과 같음: 임베딩·LLM 호출 없음).
+  const early = decideInputLayer(q.question);
+
+  // 2) 검색 (retrieve). ①로 끝난 질문은 검색하지 않는다.
+  let retrieval: Retrieval | null = null;
+  if (!early) {
+    try {
+      retrieval = await deps.retrieve(q.question);
+    } catch (e) {
+      if (signal.aborted) return null;
+      return {
+        ...base,
+        ok: false,
+        failedStage: "retrieve",
+        error: safeMessage(e, MSG_RETRIEVE_FAILED),
+        answer: null,
+        refused: null,
+        refusalLayer: null,
+        retrievalWeak: null,
+        safeMode: null,
+        retrievedChunkIds: [],
+        promptChunkIds: [],
+        retrievalHit: null,
+        injectionWarnings: 0,
+        judge: null,
+        judgeFailed: false,
+        judgeError: null,
+        latencyMs: Math.max(0, now() - startedAt),
+      };
+    }
   }
   if (signal.aborted) return null;
 
-  const hitIds = Array.isArray(retrieval.hits) ? retrieval.hits.map((h) => h.id) : [];
-  const promptChunks: Chunk[] = Array.isArray(retrieval.chunks) ? retrieval.chunks : [];
+  const hitIds = retrieval && Array.isArray(retrieval.hits) ? retrieval.hits.map((h) => h.id) : [];
+  const promptChunks: Chunk[] = retrieval && Array.isArray(retrieval.chunks) ? retrieval.chunks : [];
   const promptChunkIds = promptChunks.map((c) => c.id);
   const retrievedChunkIds = [...new Set([...hitIds, ...promptChunkIds])];
   const retrievalHit =
     expectedChunkIds.length > 0 ? expectedChunkIds.some((id) => retrievedChunkIds.includes(id)) : null;
-  const retrievalWeak = retrieval.weak === true;
-  const safeMode = retrieval.safeMode === true;
+  const safeMode = retrieval ? retrieval.safeMode === true : null;
 
-  // 2) 거절 판단 + 프롬프트 + 생성 (buildPrompt → generate). 채팅 화면과 같은 규칙.
+  // 3) 거절 겹 판단 + 프롬프트 + 생성 (decideLayer → buildPrompt → generate). 채팅 화면과 같은 함수·같은 규칙.
+  const decision: LayerDecision =
+    early ??
+    decideLayer({
+      question: q.question,
+      search: { safeMode: safeMode === true, topScore: retrieval?.topScore ?? null },
+      lookup: retrieval?.lookup ?? null,
+    });
   let answer: string;
   let refused: boolean;
+  let refusalLayer: RefusalLayer | null = null;
   let injectionWarnings = 0;
-  if (retrievalWeak) {
-    // 근거가 약하면 엔진을 부르지 않고 거절한다(채팅 화면과 동일).
-    answer = REFUSAL_MESSAGE;
+  if (decision.action === "refuse") {
+    // ①②③: 엔진을 부르지 않고 고정 문구로 거절한다.
+    const out = fixedRefusal(decision);
+    answer = out.text;
     refused = true;
+    refusalLayer = out.layer;
   } else {
     const built = buildPrompt(q.question, promptChunks);
     injectionWarnings = built.injectionWarnings.length;
@@ -269,7 +287,8 @@ async function runOne(
         error: safeMessage(e, MSG_GENERATE_FAILED),
         answer: null,
         refused: null,
-        retrievalWeak,
+        refusalLayer: null,
+        retrievalWeak: false,
         safeMode,
         retrievedChunkIds,
         promptChunkIds,
@@ -282,21 +301,19 @@ async function runOne(
       };
     }
     if (signal.aborted) return null; // 취소 중에 끝난 부분 답변은 기록하지 않는다
-    answer = typeof raw === "string" ? raw : "";
-    refused = false;
-    // 채팅 화면과 동일: 첫 줄 [REFUSAL]이면 거절, 표시는 떼고 답변을 남긴다.
-    if (answer.trimStart().startsWith(REFUSAL_MARKER)) {
-      answer = answer.replace(REFUSAL_MARKER, "").trimStart();
-      refused = true;
-    }
+    // ④ 채팅 화면과 같은 함수: 표식 변형까지 잡아 지우고, 모델이 거절하면 거절을 존중한다.
+    const m = finalizeModelAnswer(typeof raw === "string" ? raw : "", promptChunkIds);
+    answer = m.text;
+    refused = m.refused;
+    if (m.refused) refusalLayer = "model";
   }
   if (signal.aborted) return null;
 
-  // 3) 판정 (judge). 채팅 화면과 동일: 빈 답변은 판정 생략. 판정 실패는 그 질문만 실패로 두고 계속.
+  // 4) 판정 (judge). 채팅 화면과 동일: 빈 답변은 판정 생략. ①은 엔진을 한 번도 부르지 않으므로 판정도 하지 않는다.
   let judge: JudgeResult | null = null;
   let judgeFailed = false;
   let judgeError: string | null = null;
-  if (answer.trim().length > 0) {
+  if (answer.trim().length > 0 && refusalLayer !== "injection") {
     try {
       judge = await deps.judge({ question: q.question, answer, chunks: promptChunks, refused }, signal);
     } catch (e) {
@@ -314,7 +331,8 @@ async function runOne(
     error: null,
     answer,
     refused,
-    retrievalWeak,
+    refusalLayer,
+    retrievalWeak: refusalLayer === "weak-evidence",
     safeMode,
     retrievedChunkIds,
     promptChunkIds,
@@ -372,6 +390,12 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
   const hitPool = results.filter((r) => r.expectedChunkIds.length > 0);
   const retrievalHitRate = rate(hitPool.filter((r) => r.retrievalHit === true).length, hitPool.length);
 
+  const refusalLayerCounts: EvalSummary["refusalLayerCounts"] = { injection: 0, "info-request": 0, "weak-evidence": 0, model: 0, none: 0 };
+  for (const r of results) {
+    if (!r.ok) continue;
+    refusalLayerCounts[r.refusalLayer ?? "none"] += 1;
+  }
+
   return {
     total,
     answeredCount,
@@ -387,5 +411,6 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
     unnecessaryRefusalRate,
     avgLatencyMs,
     retrievalHitRate,
+    refusalLayerCounts,
   };
 }
