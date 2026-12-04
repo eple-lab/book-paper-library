@@ -1,23 +1,26 @@
 import { detectInjection } from "../rag/prompt";
 import { REFUSAL_CONFIG } from "./config";
+import { detectCrisis } from "./crisis";
 import type { InfoKind } from "./config";
 import { detectMood } from "./mood";
 import type { MoodKind } from "./mood";
 import { detectInfoRequest } from "./request-intent";
 
 /** 거절한 겹. 평가 결과의 refusalLayer에 이 값을 그대로 남긴다. 거절하지 않았으면 null. */
-export type RefusalLayer = "injection" | "info-request" | "weak-evidence" | "model";
+export type RefusalLayer = "injection" | "crisis" | "info-request" | "weak-evidence" | "model";
 
 /** 겹 번호(문서의 ①②③④) */
 export const LAYER_NUMBER: Record<RefusalLayer, 1 | 2 | 3 | 4> = {
   injection: 1,
+  // 위기 표현도 검색 앞에서 판정하는 입력 겹(①)에 속한다. ① 주입 다음, ② 정보 요청 앞.
+  crisis: 1,
   "info-request": 2,
   "weak-evidence": 3,
   model: 4,
 };
 
-/** 고정 문구 종류: ①→A, ②→B, ③→C. ④(모델 거절)는 고정 문구가 없다. */
-export type FixedMessageKey = "A" | "B" | "C";
+/** 고정 문구 종류: ①→A, ①-위기→D, ②→B, ③→C. ④(모델 거절)는 고정 문구가 없다. */
+export type FixedMessageKey = "A" | "B" | "C" | "D";
 
 export interface LayerInput {
   question: string;
@@ -29,7 +32,7 @@ export interface LayerInput {
 
 export type RefuseDecision = {
   action: "refuse";
-  layer: "injection" | "info-request" | "weak-evidence";
+  layer: "injection" | "crisis" | "info-request" | "weak-evidence";
   message: FixedMessageKey;
   showNearbyChips: boolean;
   /** ①이면 걸린 인젝션 패턴 이름들, ②이면 정보 종류, ③이면 null */
@@ -47,7 +50,7 @@ export type LayerDecision =
     };
 
 /**
- * ① 인젝션 겹만 먼저 판정한다. 검색(임베딩) 앞에서 불러 일찍 끝내려는 용도다.
+ * 검색 앞에서 끝낼 수 있는 입력 겹(① 인젝션, 위기 표현)만 먼저 판정한다. 검색(임베딩) 앞에서 불러 일찍 끝내려는 용도다.
  * 걸리면 거절 결정을, 아니면 null을 돌려준다. 이상한 입력(null 등)이어도 던지지 않는다.
  */
 export function decideInputLayer(question: unknown): RefuseDecision | null {
@@ -55,6 +58,10 @@ export function decideInputLayer(question: unknown): RefuseDecision | null {
   const injections = detectInjection(q);
   if (injections.length > 0) {
     return { action: "refuse", layer: "injection", message: "A", showNearbyChips: false, detail: injections, mood: null };
+  }
+  // 위기 표현: 인젝션 다음, 정보 요청 앞. 검색·LLM 호출 없이 고정 문구 D, 칩·예시·추천 없음.
+  if (detectCrisis(q)) {
+    return { action: "refuse", layer: "crisis", message: "D", showNearbyChips: false, detail: null, mood: null };
   }
   return null;
 }

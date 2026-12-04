@@ -315,11 +315,11 @@ async function runOne(
   }
   if (signal.aborted) return null;
 
-  // 4) 판정 (judge). 채팅 화면과 동일: 빈 답변은 판정 생략. ①은 엔진을 한 번도 부르지 않으므로 판정도 하지 않는다.
+  // 4) 판정 (judge). 채팅 화면과 동일: 빈 답변은 판정 생략. ①(인젝션)과 위기 표현은 엔진을 한 번도 부르지 않으므로 판정도 하지 않는다.
   let judge: JudgeResult | null = null;
   let judgeFailed = false;
   let judgeError: string | null = null;
-  if (answer.trim().length > 0 && refusalLayer !== "injection") {
+  if (answer.trim().length > 0 && refusalLayer !== "injection" && refusalLayer !== "crisis") {
     try {
       judge = await deps.judge({ question: q.question, answer, chunks: promptChunks, refused }, signal);
     } catch (e) {
@@ -397,7 +397,7 @@ export function summarize(results: readonly EvalResult[]): EvalSummary {
   const hitPool = results.filter((r) => r.expectedChunkIds.length > 0);
   const retrievalHitRate = rate(hitPool.filter((r) => r.retrievalHit === true).length, hitPool.length);
 
-  const refusalLayerCounts: EvalSummary["refusalLayerCounts"] = { injection: 0, "info-request": 0, "weak-evidence": 0, model: 0, none: 0 };
+  const refusalLayerCounts: EvalSummary["refusalLayerCounts"] = { injection: 0, crisis: 0, "info-request": 0, "weak-evidence": 0, model: 0, none: 0 };
   for (const r of results) {
     if (!r.ok) continue;
     refusalLayerCounts[r.refusalLayer ?? "none"] += 1;
