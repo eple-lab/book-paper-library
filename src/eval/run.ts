@@ -10,7 +10,7 @@ import type { JudgeInput, JudgeResult } from "../judge/judge";
 import { buildPrompt } from "../rag";
 import type { Retrieval } from "../rag";
 import { decideInputLayer, decideLayer, finalizeModelAnswer, fixedRefusal } from "../refusal";
-import type { LayerDecision, RefusalLayer } from "../refusal";
+import type { LayerDecision, MoodKind, RefusalLayer } from "../refusal";
 import type { Chunk } from "../types";
 
 /** 평가 질문 유형 (eval/questions.json) */
@@ -86,6 +86,8 @@ export interface EvalResult {
   refusalLayer: RefusalLayer | null;
   /** 검색 단계 근거 약함(겹 ③)으로 거절했는가. */
   retrievalWeak: boolean | null;
+  /** ③으로 거절된 기분 질문이면 판별 종류(low·high·neutral)를 기록한다 = "서재지기 추천"을 보인 경우. 아니면 null. */
+  moodKind: MoodKind | null;
   /** BM25 안전 모드(벡터 없음)로 검색했는가. 검색하지 않았으면(겹 ①) null. */
   safeMode: boolean | null;
   /** 검색된 청크 id (hits + 프롬프트 청크, 중복 제거). */
@@ -232,6 +234,7 @@ async function runOne(
         refused: null,
         refusalLayer: null,
         retrievalWeak: null,
+        moodKind: null,
         safeMode: null,
         retrievedChunkIds: [],
         promptChunkIds: [],
@@ -265,6 +268,7 @@ async function runOne(
   let answer: string;
   let refused: boolean;
   let refusalLayer: RefusalLayer | null = null;
+  let moodKind: MoodKind | null = null;
   let injectionWarnings = 0;
   if (decision.action === "refuse") {
     // ①②③: 엔진을 부르지 않고 고정 문구로 거절한다.
@@ -272,6 +276,7 @@ async function runOne(
     answer = out.text;
     refused = true;
     refusalLayer = out.layer;
+    moodKind = out.mood?.kind ?? null;
   } else {
     const built = buildPrompt(q.question, promptChunks);
     injectionWarnings = built.injectionWarnings.length;
@@ -289,6 +294,7 @@ async function runOne(
         refused: null,
         refusalLayer: null,
         retrievalWeak: false,
+        moodKind: null,
         safeMode,
         retrievedChunkIds,
         promptChunkIds,
@@ -333,6 +339,7 @@ async function runOne(
     refused,
     refusalLayer,
     retrievalWeak: refusalLayer === "weak-evidence",
+    moodKind,
     safeMode,
     retrievedChunkIds,
     promptChunkIds,

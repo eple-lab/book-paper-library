@@ -21,7 +21,7 @@ import { createAnswerIdGenerator } from "../feedback/answer-id";
 import { createFeedbackStore } from "../feedback/store";
 import { createJudgeRunner } from "../judge/judge";
 import { createJudgePanel } from "./judge-panel";
-import { renderSources } from "./sources";
+import { renderPickedSources, renderSources } from "./sources";
 
 const JUDGE_TIMEOUT_MS = 90_000;
 
@@ -183,6 +183,16 @@ export function createChat(
         bubble.appendChild(el("div", { cls: "tag", text: out.tag }));
         // ②만 가까운 자료 칩을 보인다(①·③은 없음).
         if (out.showNearbyChips && r && r.hits.length > 0) bubble.appendChild(renderSources(r.hits, r.chunks));
+        // ③으로 거절된 기분 질문: 고정 문구 아래에 사람이 고른 "서재지기 추천"을 덧붙인다(검색 결과 칩과 이름표로 구분).
+        if (out.mood) {
+          const picks = out.mood.bookIds.length > 0 ? renderPickedSources(out.mood.bookIds, chunks) : null;
+          const reco = el("div", { cls: "reask mood-reco" }, [el("p", { text: out.mood.note })]);
+          if (picks) {
+            reco.prepend(el("span", { cls: "sources-label", text: out.mood.label }));
+            reco.appendChild(picks);
+          }
+          bubble.appendChild(reco);
+        }
         // ①은 엔진을 한 번도 부르지 않는다(판정도 하지 않는다).
         completed = decision.layer === "injection" ? null : { refused: true };
       } else if (r) {

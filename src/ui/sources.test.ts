@@ -6,6 +6,7 @@ describe("methodLabel", () => {
     expect(methodLabel("vector")).toBe("vector");
     expect(methodLabel("bm25")).toBe("bm25");
     expect(methodLabel("title")).toBe("제목 색인");
+    expect(methodLabel("pick")).toBe("서재지기 추천");
   });
 
   it("모르는 값이나 이상한 값이 와도 깨지지 않는다", () => {

@@ -24,6 +24,37 @@ export const REFUSAL_CONFIG = {
   maxQuestionChars: 500,
 } as const;
 
+/**
+ * 기분 판별(FEAT-14) 기준값과 패턴을 한 곳에 모은다. REFUSAL_CONFIG는 건드리지 않는다.
+ * ③(점수 미달) 거절 중 "기분 질문"에만 덧붙이는 정보라 거절 기준·점수·LLM 호출 수와 무관하다.
+ * 책 목록·패턴은 이 객체 한 곳에서만 고친다. 질문은 판별 전에 NFKC·소문자·공백 정리를 거친다.
+ * 판별은 명사만 보지 않고 1인칭 상태 표현으로 좁힌다(주제로 쓴 표현·부정 표현은 거른다).
+ */
+export const MOOD_CONFIG = {
+  /** 위기 표현. 가장 먼저 검사해 걸리면 판별 결과는 null(어떤 칩도 없음). 상담 안내는 별도 이슈(#60). */
+  crisisPatterns: [/죽고\s*싶/, /죽을\s*것/, /자살/, /살기\s*싫/, /사라지고\s*싶/],
+  /** 주제로 쓴 표현("행복이 뭔지 다룬 책")이면 기분 질문이 아니다 → null */
+  topicPatterns: [/에\s*(?:관한|대한)/, /[을를]\s*다룬/, /이란/, /란\s*무엇/, /[이가]\s*(?:뭔지|무엇)/],
+  /** 부정: 트리거 앞의 독립된 "안", 트리거 뒤 같은 절 안의 표지가 있으면 그 트리거를 취소한다 */
+  negationBeforeMarkers: ["안"],
+  negationAfterMarkers: ["않", "아니", "아닌", "못"],
+  /** 안 좋은 기분. "위로"는 위로를 바라는 1인칭 상황(예: "위로되는 게 없을까")을 위한 것이다. */
+  low: {
+    patterns: [/지[쳤친치쳐]/, /힘[들든드]/, /우울/, /외[롭로]/, /기분\s*(?:이|은)?\s*(?:너무\s*)?안\s*좋/, /위로/],
+    /** 추천 책 id. 배열 순서가 우선순위. public/data/chunks.json에 실제로 있는 id만 둔다. */
+    bookIds: ["BP-003"],
+  },
+  /** 좋은 기분 */
+  high: {
+    patterns: [/기분\s*(?:이|은)?\s*(?:너무\s*|정말\s*|아주\s*|엄청\s*)?좋/, /좋은\s*기분/, /행복[해한하]/, /신나/, /즐거/],
+    bookIds: ["BP-005", "BP-006"],
+  },
+  /** 기분 단어는 있으나 방향을 모르는 경우(low·high가 아닐 때만) */
+  neutralPatterns: [/기분/],
+  /** 기분 추천 칩 최대 개수 */
+  maxChips: 2,
+} as const;
+
 export type InfoKind = "price" | "stock" | "shipping" | "weather" | "stock-quote" | "login" | "password";
 
 export interface InfoRequestPattern {

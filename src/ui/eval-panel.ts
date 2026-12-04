@@ -21,7 +21,7 @@ import type { SettingsPanel } from "./settings";
 
 const JUDGE_TIMEOUT_MS = 90_000;
 
-/** eval/questions.json (43개). 형태가 맞는지는 호출하는 쪽에서 보장. */
+/** eval/questions.json. 형태가 맞는지는 호출하는 쪽에서 보장. */
 export const EVAL_QUESTIONS = questions as unknown as EvalQuestion[];
 
 export interface EvalPanel {
