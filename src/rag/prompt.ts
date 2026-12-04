@@ -44,6 +44,23 @@ export function formatKst(date: Date): string {
   return `${kst.getUTCFullYear()}-${p(kst.getUTCMonth() + 1)}-${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())} (KST, ${days[kst.getUTCDay()]}요일)`;
 }
 
+/** 프롬프트 예시. 『마음』은 쓰지 않는다(모든 기분 질문에 마음만 답하는 베끼기 방지). id·제목은 chunks.json과 같아야 한다(테스트로 확인). */
+export const ANSWER_EXAMPLES: { question: string; answer: string; id: string; title: string }[] = [
+  {
+    question: "인공지능의 위험이 궁금해",
+    answer: "『슈퍼인텔리전스』[BP-007]는 초지능 인공지능을 만들기 전에 무엇을 생각해야 하는지 다룬 책이에요.",
+    id: "BP-007",
+    title: "슈퍼인텔리전스",
+  },
+  {
+    question: "검색과 생성을 합친 방법이 궁금해",
+    answer:
+      "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks [BP-011]는 검색한 자료를 바탕으로 글을 만드는 방법을 다룬 논문이에요.",
+    id: "BP-011",
+    title: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+  },
+];
+
 export const SYSTEM_PROMPT = `당신은 "책논서재"의 추천 도우미입니다. 서재에는 책 8권과 논문 7편의 요약 자료만 있습니다.
 
 [자료 사용 규칙]
@@ -58,7 +75,13 @@ export const SYSTEM_PROMPT = `당신은 "책논서재"의 추천 도우미입니
 - 추천은 주어진 자료에서만 고르고, 추천마다 [BP-001] 형태로 자료의 id를 붙인다.
 - 자료에 없는 책, 재고·가격, 날씨 같은 질문은 추천하지 않는다.
 - 한국어로 짧고 읽기 쉽게 답한다.
-- "오늘", "올해", "최근" 같은 상대 시간은 아래 질문 시각(KST)을 기준으로 해석한다.`;
+- 답변 문장은 한글로만 쓴다. 한자·일본어·러시아어 문자와 영어 문장은 쓰지 않는다.
+- 책·논문 제목, 저자 이름, [BP-001] 같은 id는 자료에 적힌 표기 그대로 쓴다(영문 제목은 영문 그대로 둔다).
+- 인사나 가벼운 잡담에는 짧게 '안녕하세요, 책논서재 도우미입니다. 오늘은 어떤 책을 읽고 싶으세요?'처럼 답한다. 추천하지 않고 [REFUSAL]도 쓰지 않는다.
+- "오늘", "올해", "최근" 같은 상대 시간은 아래 질문 시각(KST)을 기준으로 해석한다.
+
+[답변 예시] (형식만 참고하고, 실제 답은 주어진 자료로 쓴다)
+${ANSWER_EXAMPLES.map((e) => `질문: ${e.question}\n답: ${e.answer}`).join("\n\n")}`;
 
 export interface BuiltPrompt {
   system: string;

@@ -208,11 +208,20 @@ export function createChat(
         const { kind, cfg } = settings.get();
         // ④ 첫 줄 지연 검사: 첫 줄이 끝날 때까지 화면에 내보내지 않고 모은다(표식이 보이지 않게).
         let raw = "";
-        await createAdapter(kind, cfg).generate({ prompt: built.user, system: built.system, signal }, (t) => {
-          raw += t;
-          textNode.data = visibleText(raw);
-          log.scrollTop = log.scrollHeight;
-        });
+        await createAdapter(kind, cfg).generate(
+          {
+            prompt: built.user,
+            system: built.system,
+            signal,
+            // 엔진이 옵션(온도·추론)을 받지 않아 옵션 없이 다시 보냈으면 한 줄 알린다.
+            onNotice: (msg) => bubble.appendChild(el("div", { cls: "tag", text: msg })),
+          },
+          (t) => {
+            raw += t;
+            textNode.data = visibleText(raw);
+            log.scrollTop = log.scrollHeight;
+          },
+        );
         const knownIds = r.chunks.map((c) => c.id);
         if (signal.aborted) {
           // 취소해도 모아 둔 첫 줄은 같은 검사를 거친 뒤 내보낸다.

@@ -1,5 +1,7 @@
 import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
+import { DEFAULT_TEMPERATURE, DEFAULT_THINKING, parseTemperature, parseThinking } from "../engines/options";
+import type { Thinking } from "../engines/options";
 import { INSECURE_KEY_WARNING, shouldWarnInsecureKey } from "../engines/key-safety";
 import { createCheckResult } from "./check-result";
 import { el } from "./dom";
@@ -28,6 +30,11 @@ function loadSaved(): Partial<Settings["cfg"]> & { kind?: EngineKind } {
     if (o.kind === "ollama" || o.kind === "vllm" || o.kind === "gemini") out.kind = o.kind;
     if (typeof o.baseUrl === "string") out.baseUrl = o.baseUrl.slice(0, 200);
     if (typeof o.model === "string") out.model = o.model.slice(0, 100);
+    // 옵션: 숫자는 0~2로 맞추고, null은 "서버 기본". 그 밖의 값은 버린다.
+    if (o.temperature === null) out.temperature = null;
+    else if (typeof o.temperature === "number") out.temperature = parseTemperature(String(o.temperature));
+    const th = parseThinking(o.thinking);
+    if (th) out.thinking = th;
     return out;
   } catch {
     return {};
@@ -36,8 +43,8 @@ function loadSaved(): Partial<Settings["cfg"]> & { kind?: EngineKind } {
 
 function save(s: Settings): void {
   try {
-    const { baseUrl, model } = s.cfg;
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ kind: s.kind, baseUrl, model }));
+    const { baseUrl, model, temperature, thinking } = s.cfg;
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ kind: s.kind, baseUrl, model, temperature, thinking }));
   } catch {
     /* 저장 불가여도 동작한다 */
   }
@@ -62,6 +69,8 @@ export function createSettingsPanel(
       baseUrl: saved.baseUrl ?? OLLAMA_DEFAULTS.baseUrl,
       model: saved.model ?? OLLAMA_DEFAULTS.model,
       apiKey: undefined,
+      temperature: saved.temperature === undefined ? DEFAULT_TEMPERATURE : saved.temperature,
+      thinking: saved.thinking ?? DEFAULT_THINKING,
     },
   };
   let ready = false;
@@ -80,6 +89,18 @@ export function createSettingsPanel(
   const baseUrl = mkInput("engine-url", state.cfg.baseUrl);
   const apiKey = mkInput("engine-key", "", "password", 300);
   const model = mkInput("engine-model", state.cfg.model, "text", 100);
+  const temperature = mkInput("engine-temperature", state.cfg.temperature === null || state.cfg.temperature === undefined ? "" : String(state.cfg.temperature), "number", 6);
+  temperature.setAttribute("min", "0");
+  temperature.setAttribute("max", "2");
+  temperature.setAttribute("step", "0.1");
+  temperature.setAttribute("placeholder", "비우면 서버 기본");
+  const thinking = el("select", { attrs: { id: "engine-thinking", "aria-label": "추론(thinking)" } });
+  const THINKING_LABEL: Record<Thinking, string> = { off: "끄기 (기본)", on: "켜기", default: "서버 기본" };
+  (Object.keys(THINKING_LABEL) as Thinking[]).forEach((t) => {
+    const o = el("option", { text: THINKING_LABEL[t], attrs: { value: t } });
+    if (t === (state.cfg.thinking ?? DEFAULT_THINKING)) o.selected = true;
+    thinking.appendChild(o);
+  });
   const keyWarn = el("p", { cls: "key-warn", attrs: { role: "status" } });
   const checkBtn = el("button", { text: "연결 확인", attrs: { type: "button", id: "check-btn" } });
   const result = el("p", { cls: "check-result", attrs: { role: "status" } });
@@ -95,6 +116,14 @@ export function createSettingsPanel(
       hint ? el("small", { text: hint }) : null,
     ]);
 
+  const optionsBox = el("div", { cls: "vllm-options" }, [
+    row("답변 온도 (temperature)", temperature, `기본 ${DEFAULT_TEMPERATURE}. 비우면 서버 기본값을 써요. 낮을수록 같은 질문에 비슷하게 답해요.`),
+    row("추론(thinking)", thinking, "기본은 끄기예요. 엔진이 이 옵션을 거절하면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요."),
+  ]);
+  const showOptions = () => {
+    if (select.value === "vllm") optionsBox.removeAttribute("hidden");
+    else optionsBox.setAttribute("hidden", "");
+  };
   const details = el("details", { cls: "settings" }, [
     el("summary", { text: "엔진 설정" }),
     row("엔진", select),
@@ -102,6 +131,8 @@ export function createSettingsPanel(
     row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
     keyWarn,
     row("생성 모델 (대화용)", model),
+    // vLLM 전용 옵션(Ollama는 이번 범위 밖이라 숨긴다). 효과는 시험 전에는 알 수 없다.
+    optionsBox,
     el("div", { cls: "row" }, [checkBtn]),
     result,
   ]);
@@ -125,7 +156,10 @@ export function createSettingsPanel(
       baseUrl: baseUrl.value.trim(),
       apiKey: apiKey.value ? apiKey.value : undefined,
       model: model.value.trim(),
+      temperature: parseTemperature(temperature.value),
+      thinking: parseThinking(thinking.value) ?? DEFAULT_THINKING,
     };
+    showOptions();
     save(state);
     keyWarn.textContent = shouldWarnInsecureKey(state.cfg.baseUrl, !!state.cfg.apiKey) ? INSECURE_KEY_WARNING : "";
   };
@@ -136,7 +170,7 @@ export function createSettingsPanel(
     sync();
     notify();
   };
-  [select, baseUrl, apiKey, model].forEach((i) => i.addEventListener("input", invalidate));
+  [select, baseUrl, apiKey, model, temperature, thinking].forEach((i) => i.addEventListener("input", invalidate));
 
   let checking = false;
   checkBtn.addEventListener("click", async () => {

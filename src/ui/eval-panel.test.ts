@@ -55,6 +55,7 @@ describe("buildEvalReport (빠른 모드 / 전체 모드 기록)", () => {
       judge: null,
       judgeFailed: false,
       judgeError: null,
+      foreignScripts: [],
       latencyMs: 1,
     }));
     const report = buildEvalReport({ mode: "quick", questionSetSize: EVAL_QUESTIONS.length, engine, results });

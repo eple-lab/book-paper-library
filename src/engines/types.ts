@@ -3,6 +3,10 @@ export interface EngineConfig {
   apiKey?: string;
   /** 답변 생성용 모델 */
   model: string;
+  /** vLLM 답변 온도. 없으면 기본 0.3, null이면 서버 기본(보내지 않음). */
+  temperature?: number | null;
+  /** vLLM 추론(thinking). 없으면 기본 "off", "default"면 서버 기본(보내지 않음). */
+  thinking?: "off" | "on" | "default";
 }
 
 export type EngineKind = "ollama" | "vllm" | "gemini";
@@ -20,6 +24,8 @@ export interface GenerateRequest {
   prompt: string;
   system?: string;
   signal: AbortSignal;
+  /** 엔진이 옵션을 거절해 옵션 없이 다시 보냈을 때 알린다(화면에 한 줄 보이기용). */
+  onNotice?: (message: string) => void;
 }
 
 export interface EngineAdapter {
