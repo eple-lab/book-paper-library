@@ -1,3 +1,5 @@
+import type { ThinkingChoice } from "./options";
+
 export interface EngineConfig {
   baseUrl: string;
   apiKey?: string;
@@ -5,8 +7,8 @@ export interface EngineConfig {
   model: string;
   /** 답변 온도(모든 엔진). 없으면 기본 0.3, null이면 서버 기본(보내지 않음). */
   temperature?: number | null;
-  /** 추론(thinking, 모든 엔진). 없으면 기본 "off", "default"면 서버 기본(보내지 않음). */
-  thinking?: "off" | "on" | "default";
+  /** 추론(thinking, 모든 엔진). Ollama·vLLM은 off/on/default(없으면 off), Gemini는 수준/default(없으면 minimal). "default"면 보내지 않는다. */
+  thinking?: ThinkingChoice;
 }
 
 export type EngineKind = "ollama" | "vllm" | "gemini";
@@ -55,6 +57,7 @@ export const MSG = {
   generic: "엔진에서 오류가 났어요. 잠시 뒤 다시 시도해 주세요.",
   unreachableGemini: "Gemini API에 연결하지 못했어요. 인터넷 연결과 주소를 확인해 주세요.",
   keyRequired: "Gemini API는 접속 키(API 키)가 필요해요. 키를 넣고 다시 확인해 주세요.",
-  rateLimited: "요청 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.",
+  rateLimited: "요청 한도를 넘었어요(429). 무료 키는 분당·하루 한도가 있어요. 잠시 뒤 다시 시도하거나 다른 모델을 써 보세요.",
+  overloaded: "Gemini 서버가 붐벼요(503). 잠시 뒤 다시 시도하거나 다른 모델을 써 보세요.",
   notImplemented: "아직 구현되지 않은 엔진입니다.",
 } as const;

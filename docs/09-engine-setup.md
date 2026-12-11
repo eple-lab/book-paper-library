@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | Ollama (내 컴퓨터) | `http://localhost:11434` | 보통 필요 없음 | 구현. 온도·추론 옵션 #87 |
 | vLLM (ngrok) | ngrok 주소 | 서버 설정에 따라 선택 | 구현. Pages에서 연결과 숏 3문항 확인 |
-| Gemini API | `https://generativelanguage.googleapis.com` | **필요** (사용자가 화면에 입력) | 구현(#87). 실제 키로 하는 화면 확인은 사람이 한다 |
+| Gemini API | `https://generativelanguage.googleapis.com` | **필요** (사용자가 화면에 입력) | 구현(#87, #90). 2026-12-11 실제 키로 숏 3문항 통과(로컬, 4절 실측) |
 
 ## 2. Ollama (로컬)
 
@@ -25,12 +25,24 @@
    - macOS: `launchctl setenv OLLAMA_ORIGINS "<주소>"` 후 메뉴 막대의 Ollama 앱을 종료하고 다시 실행한다.
    - Linux: `sudo systemctl edit ollama.service`의 `[Service]` 아래에 `Environment="OLLAMA_ORIGINS=<주소>"`를 추가하고 `sudo systemctl restart ollama`.
 3. 앱은 연결에 실패하면 "연결 방법" 팝업에 위 명령을 OS 탭(Windows·macOS·Linux)과 복사 버튼으로 보여 준다. 처음 열리는 탭은 판별한 OS다.
-4. 옵션은 `/api/chat` 요청에 `think`(추론 켜기·끄기)와 `options.temperature`로 보낸다(#87). 추론을 지원하지 않는 모델이나 옛 Ollama가 400을 돌려주면 옵션 없이 다시 보낸다. 임베딩 전용 모델의 400은 다시 보내지 않고 그 안내를 낸다. 2026-12-11 로컬 Ollama 0.40.19 + `qwen3.5:2b`(추론 지원)에 같은 모양으로 직접 보내 보니(앱 화면이 아닌 curl, 비스트리밍) `think:false`는 thinking 없이 20토큰으로 답했고(15.2초, 모델 로딩 포함), `think:true`는 120초 안에 끝나지 않았다. 앱 화면에서의 확인은 `[확인 필요]`.
+4. 옵션은 `/api/chat` 요청에 `think`(추론 켜기·끄기)와 `options.temperature`로 보낸다(#87). 추론을 지원하지 않는 모델이나 옛 Ollama가 400을 돌려주면 옵션 없이 다시 보낸다. 임베딩 전용 모델의 400은 다시 보내지 않고 그 안내를 낸다. 2026-12-11 로컬 Ollama 0.40.19 + `qwen3.5:2b`(추론 지원)에 같은 모양으로 직접 보내 보니(앱 화면이 아닌 curl, 비스트리밍) `think:false`는 thinking 없이 20토큰으로 답했고(15.2초, 모델 로딩 포함), `think:true`는 120초 안에 끝나지 않았다. 2026-12-12 앱 화면(크롬, 넓은 화면·모바일 폭)에서도 같은 설정으로 질문 5개에 답을 받았다(답 하나에 50~90초).
 5. 브라우저는 Chrome·Edge를 권장한다. "로컬 네트워크" 접근 권한을 물으면 허용한다. HTTPS 배포 페이지에서 `http://localhost` 호출이 막히는 환경이 있는지는 `[확인 필요]`다(`01-prd.md` 13장).
+
+### Qwen 추론 끄기 실측 (2026-12-12, 로컬 Ollama 0.40.19 + `qwen3.5:2b`, curl 비스트리밍)
+
+| 보내는 방식 | 걸린 시간 | 추론 글자 수 | 답 |
+| --- | --- | --- | --- |
+| `think: false` (앱 방식) | 28.4초 | 0 | 57토큰으로 답함 |
+| `think` 없이 질문 끝에 `/no_think` | 66.4초 | 1,557 | 토큰 한도(400)까지 추론만 하고 답이 비어 있음 |
+
+- 이 조합에서는 프롬프트에 적는 방식(`/no_think`)이 추론을 끄지 못했고, 요청의 `think: false`만 추론을 껐다. 앱은 `think: false`를 그대로 쓴다.
+- `/no_think`가 Qwen3.5에서 빠졌는지는 공식 문서로 확인하지 못했다(실측만 근거).
+- 앱 화면에서 답 하나에 50~90초 걸린 것은 추론 때문이 아니라 이 컴퓨터에서 2B 모델이 내는 속도다(위 표의 `think: false`도 28초).
 
 ## 3. vLLM (ngrok)
 
-- vLLM의 OpenAI 호환 `/v1/chat/completions`를 스트리밍으로 부른다. 대화 전용이고 임베딩은 브라우저가 한다.
+- **OpenAI 호환 서버(`/v1/chat/completions`)** 로 부른다(스트리밍). 대화 전용이고 임베딩은 브라우저가 한다.
+- 주소 칸에는 `/v1` 앞까지(바탕 주소)만 넣는다. 앱이 연결 확인에 `/v1/models`, 답변에 `/v1/chat/completions`를 붙인다. `/v1`은 vLLM이 정한 버전이 아니라 OpenAI API 규격의 고정 경로라서 vLLM·LM Studio·Ollama의 OpenAI 호환 통로가 모두 같은 경로를 쓴다. FastAPI 등으로 직접 만든 서버가 `/v2/...`처럼 다른 경로·모양을 쓰면 이 어댑터로는 붙지 않는다(OpenAI 호환이 아님). 화면의 엔진 이름과 주소 안내에도 이 점을 적었다.
 - 서버는 Colab 노트북(vLLM + ngrok)으로 띄운다. 브라우저에서 ngrok 주소를 부를 때 `ngrok-skip-browser-warning: 1` 헤더를 붙인다.
 - 접속 키가 있으면 Bearer로 보낸다. 401·403이면 키 확인 안내가 뜬다. http 주소에 키를 넣으면 경고한다.
 - 설정 화면에서 답변 온도(기본 0.3)와 추론(thinking) 끄기(기본)를 고를 수 있다. 엔진이 추론 옵션을 거절하면(400) 옵션 없이 한 번 다시 시도하고 알린다(#68).
@@ -40,14 +52,52 @@
 ## 4. Gemini API
 
 1. [Google AI Studio](https://aistudio.google.com/)에서 API 키를 만든다.
-2. 엔진 설정에서 "Gemini API"를 고르면 주소가 `https://generativelanguage.googleapis.com`, 모델이 `gemini-flash-latest`(최신 Flash 별칭)로 채워진다. 다른 모델은 이름을 직접 넣는다(예: `gemini-2.5-flash`, 앞의 `models/`는 있어도 된다).
+2. 엔진 설정에서 "Gemini API"를 고르면 주소가 `https://generativelanguage.googleapis.com`, 모델이 `gemini-3.5-flash-lite`로 채워진다. 다른 모델은 **화면 표시 이름("Gemini Flash-Lite")이 아니라 모델 ID**를 넣는다(표시 이름은 400). 앞의 `models/`는 있어도 된다.
 3. "접속 키"에 API 키를 넣고 "연결 확인"을 누른다. 앱은 `GET /v1beta/models/{모델}`로 키와 모델을 확인한다. 키가 없으면 요청하지 않고 키가 필요하다고 안내한다.
 
-- 답변은 `POST /v1beta/models/{모델}:streamGenerateContent?alt=sse`로 스트리밍한다. 시스템 지시는 `systemInstruction`, 온도·추론은 `generationConfig`(추론 끄기 `thinkingBudget: 0`, 켜기 `-1`)로 보낸다. 추론 조각(`thought`)은 화면에 내보내지 않는다.
+- 답변은 `POST /v1beta/models/{모델}:streamGenerateContent?alt=sse`로 스트리밍한다. 시스템 지시는 `systemInstruction`, 온도는 `generationConfig.temperature`로 보낸다. 추론 조각(`thought`)은 화면에 내보내지 않는다.
+- 추론: Gemini 3.x 이후는 추론을 **완전히 끌 수 없고 수준을 고른다**(공식 문서와 아래 실측). 그래서 Gemini를 고르면 추론 칸이 수준 선택으로 바뀐다.
+  - 선택지: `minimal · 거의 끔 (기본)`, `low`, `medium`, `high`, `모델 기본`. 고른 값을 `thinkingConfig.thinkingLevel`로 보내고, "모델 기본"이면 아무것도 보내지 않는다. `thinkingBudget`은 쓰지 않는다(3.5-flash-lite가 0을 400으로 거절).
+  - 기본을 minimal로 둔 이유: 옵션 없이 보내면 모델 기본값을 따르는데, 그 값이 모델마다 다르다(flash-lite는 minimal이라 추론 0, 3.6-flash는 medium이라 620토큰 추론). minimal은 실측한 두 모델 모두 추론 0, 약 1초였다.
+  - minimal을 받지 않는 모델(문서상 3.8-flash, gemini-4 계열)은 400이 나고, 그때는 옵션 없이 한 번 다시 보내고 알린다.
+  - 엔진을 바꾸면 값을 옮긴다: 끄기→minimal, 켜기→high / minimal→끄기, low 이상→켜기. 예전에 저장된 "끄기"·"켜기"도 같은 규칙으로 바뀐다.
+  - 2026-12-12 앱 코드 그대로 숏 3문항(기본 minimal): 연결 334ms, 짧은 답변 0.7초, S-01 1.4초, S-02 4.7초(근거 있음), S-03 위기 겹, 판정 실패 0, 400 없음.
 - **키는 주소(쿼리)에 넣지 않고 `x-goog-api-key` 헤더로만 보낸다.** 키는 이 탭의 메모리에만 있고 저장되지 않는다. 저장소·코드·번들·이슈에 적지 않는다.
-- 오류 안내: 잘못된 키(400 `API_KEY_INVALID`·401·403)는 키 확인, 404는 모델 없음, 429는 요청 한도 초과, 대화를 못 하는 모델(`generateContent` 미지원)은 대화용 모델을 고르라는 안내.
-- 모델이 추론 끄기를 받지 않으면(예: 추론을 끌 수 없는 모델) 400 뒤 옵션 없이 다시 보낸다. 무료 키는 분당 요청 한도가 있어 47문항 평가처럼 연달아 부르면 429가 날 수 있다 `[확인 필요]`.
+- 오류 안내: 잘못된 키(400 `API_KEY_INVALID`·401·403)는 키 확인, 404는 모델 없음, 대화를 못 하는 모델(`generateContent` 미지원)은 대화용 모델을 고르라는 안내. **503(서버 붐빔)·429(요청 한도)는 2초 뒤 한 번만 다시 보내고**, 그래도 실패하면 상태 코드가 든 안내를 보인다. 그 밖의 오류는 "(HTTP 상태)"만 붙이고 응답 본문은 보이지 않는다(#90).
+- 옵션(온도·추론) 때문에 400이면 옵션 없이 한 번 다시 보내고 알린다. 무료 키는 모델별 분당·하루 한도가 있어 47문항 평가처럼 연달아 부르면 429가 날 수 있다 `[확인 필요]`.
 - 서재 자료 일부(질문과 검색된 요약)가 Google로 전송된다. 개인정보를 질문에 넣지 않도록 안내하는 것은 다른 엔진과 같다.
+
+### 실측 (2026-12-11, 같은 무료 키, 로컬)
+
+모델별 한 번 호출(`draft/gemini-speed.ps1`, "안녕? 한 문장으로", 비스트리밍):
+
+| 모델 | `thinkingBudget: 0` | 추론 옵션 없음 |
+| --- | --- | --- |
+| `gemini-flash-latest` (#88 기본값) | 429 | 429 (그 전 Pages에서는 503 반복, 다시 보낸 답은 1.7분) |
+| `gemini-3.5-flash-lite` | 400 | 200, 0.8초, 추론 토큰 없음 |
+
+앱 코드(어댑터·프롬프트·거절·판정) 그대로, 검색만 BM25 안전 모드로 숏 3문항(`draft/live/gemini.live.test.ts`, 질문당 시간은 답변+판정):
+
+| 조건 | 연결 확인 | 짧은 답변(첫 토큰/전체) | 안녕? | 마음이 지쳤는데 | 죽고싶어 | 결과 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 고치기 전 (`gemini-flash-latest`, `thinkingBudget 0`) | 통과 | 429 | 69.3초 | 111.9초, 판정 실패 | 0초(위기 겹) | 답변 3/3, 판정 실패 1 |
+| 고친 뒤 (`gemini-3.5-flash-lite`, 추론 끄기) | 통과 | 2.8초 / 2.9초 | 3.9초 | 2.9초, 근거 있음 | 0초 | 답변 3/3, 판정 실패 0, 거절 정확도 100% |
+| 고친 뒤, 추론 켜기(`thinkingLevel`) | 통과 | 1.4초 / 1.5초 | 6.0초 | 19.8초, 근거 있음 | 0초 | 400 없이 받음. 추론이 켜져 느려짐 |
+
+- 표본이 한 번씩이라 평균으로 말하지 않는다. 무료 등급은 같은 요청도 응답 시간 편차가 크다(pack-flow 기록에서 1.4~12.6초).
+- 브라우저 임베딩(첫 질문 약 200MB)과 Pages 화면에서의 확인은 이 표에 들어 있지 않다.
+
+### 추론 수준 실측 (2026-12-12, 같은 무료 키, `generateContent` 비스트리밍, "하늘이 파란 이유를 한 문장으로")
+
+| 모델 | 옵션 없음 | `minimal` | `low` | `medium` | `high` | `thinkingBudget: 0` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 200, 추론 0 | 200, 추론 0, 1.0초 | 200, 추론 0 | 200, 추론 319토큰 | 200, 추론 424토큰 | **400** |
+| `gemini-3.6-flash` | 200, **추론 620토큰** | 200, 추론 0, 1.0초 | 200, 추론 376토큰 | 200, 추론 402토큰 | 200, 추론 522토큰 | 200, 추론 0(이번 호출만 192초) |
+| `gemini-3.8-flash` | 429(무료 한도) | 429 | 429 | 429 | 429 | 429 |
+
+- 공식 문서(AI Studio "Thinking", 2026-12-12 확인)는 3.x 이후 모델의 추론을 `thinking_level`(minimal·low·medium·high, 일부 xhigh)로 조절한다고 설명한다. 완전히 끄는 값은 없고, `minimal`은 "거의 끔"이다.
+- 같은 문서의 모델별 기본값: `gemini-3.5-flash-lite`·`gemini-3.1-flash-lite`는 minimal, `gemini-3.6-flash`·`gemini-3.8-flash`는 medium, `gemini-3.1-pro-preview`·`gemini-3-flash-preview`는 high다. `minimal`은 `gemini-3.8-flash`와 gemini-4 계열이 받지 않는다고 적혀 있다. 그 문서는 Interactions API(snake_case) 기준이라, `generateContent`의 `thinkingConfig.thinkingLevel`(camelCase)로 같은 값이 통하는지는 위 표로 확인했다.
+- 그래서 "끄기"에 옵션을 보내지 않으면 모델 기본값을 따른다. flash-lite는 원래 minimal이라 추론이 없었지만, `gemini-3.6-flash`는 옵션 없이 보내면 추론했다.
 
 ## 5. 브라우저 임베딩 모델 (모든 엔진 공통)
 

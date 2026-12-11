@@ -12,6 +12,8 @@ export interface EmbedProgress {
 export interface QueryEmbedder {
   /** 접두어는 호출하는 쪽이 붙이지 않는다. 구현이 prefix를 적용한다. */
   embedQuery(question: string, onProgress?: (p: EmbedProgress) => void): Promise<number[]>;
+  /** 선택: 모델을 미리 받아 둔다. 없으면 첫 질문 때 받는다. */
+  preload?(onProgress?: (p: EmbedProgress) => void): Promise<void>;
 }
 
 export interface Vectorstore {

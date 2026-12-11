@@ -1,7 +1,14 @@
 import { GEMINI_DEFAULTS, OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
-import { DEFAULT_TEMPERATURE, DEFAULT_THINKING, parseTemperature, parseThinking } from "../engines/options";
-import type { Thinking } from "../engines/options";
+import {
+  DEFAULT_GEMINI_THINKING,
+  DEFAULT_TEMPERATURE,
+  DEFAULT_THINKING,
+  convertThinking,
+  parseTemperature,
+  parseThinking,
+} from "../engines/options";
+import type { ThinkingChoice } from "../engines/options";
 import { INSECURE_KEY_WARNING, shouldWarnInsecureKey } from "../engines/key-safety";
 import { createCheckResult } from "./check-result";
 import { el } from "./dom";
@@ -13,8 +20,38 @@ export interface Settings {
 
 const KIND_LABEL: Record<EngineKind, string> = {
   ollama: "Ollama (내 컴퓨터)",
-  vllm: "vLLM (ngrok)",
+  vllm: "vLLM · OpenAI 호환 서버 (ngrok)",
   gemini: "Gemini API",
+};
+
+/** 주소 칸 안내. 경로는 앱이 붙이므로 바탕 주소만 넣는다. */
+export const URL_HINT: Record<EngineKind, string> = {
+  ollama: "바탕 주소만 넣어요. 앱이 /api/chat을 붙여요.",
+  vllm: "OpenAI 호환 서버(/v1/chat/completions)예요. /v1 앞까지만 넣으면 앱이 /v1/chat/completions를 붙여요.",
+  gemini: "바탕 주소만 넣어요. 앱이 /v1beta/models/…를 붙여요.",
+};
+
+/** 엔진별 추론 선택지. Gemini는 끌 수 없어 수준을 고르고, 나머지는 켜기·끄기다. */
+export function thinkingChoices(kind: EngineKind): { value: ThinkingChoice; label: string }[] {
+  if (kind === "gemini")
+    return [
+      { value: "minimal", label: "minimal · 거의 끔 (기본)" },
+      { value: "low", label: "low" },
+      { value: "medium", label: "medium" },
+      { value: "high", label: "high" },
+      { value: "default", label: "모델 기본" },
+    ];
+  return [
+    { value: "off", label: "끄기 (기본)" },
+    { value: "on", label: "켜기" },
+    { value: "default", label: "서버 기본" },
+  ];
+}
+
+export const THINKING_HINT: Record<"gemini" | "other", string> = {
+  gemini:
+    "Gemini 3.x는 추론을 완전히 끌 수 없어요. minimal이 가장 빠르고, 모델 기본값은 모델마다 달라요. 모델이 이 값을 받지 않으면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요.",
+  other: "기본은 끄기예요. 엔진이 이 옵션을 거절하면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요.",
 };
 
 /** 엔진을 바꿀 때 채울 기본 주소·모델. vLLM은 ngrok 주소가 매번 달라 비워 둔다. */
@@ -76,7 +113,7 @@ export function createSettingsPanel(
       model: saved.model ?? OLLAMA_DEFAULTS.model,
       apiKey: undefined,
       temperature: saved.temperature === undefined ? DEFAULT_TEMPERATURE : saved.temperature,
-      thinking: saved.thinking ?? DEFAULT_THINKING,
+      thinking: convertThinking(saved.thinking ?? DEFAULT_THINKING, (saved.kind ?? "ollama") === "gemini"),
     },
   };
   let ready = false;
@@ -101,12 +138,23 @@ export function createSettingsPanel(
   temperature.setAttribute("step", "0.1");
   temperature.setAttribute("placeholder", "비우면 서버 기본");
   const thinking = el("select", { attrs: { id: "engine-thinking", "aria-label": "추론(thinking)" } });
-  const THINKING_LABEL: Record<Thinking, string> = { off: "끄기 (기본)", on: "켜기", default: "서버 기본" };
-  (Object.keys(THINKING_LABEL) as Thinking[]).forEach((t) => {
-    const o = el("option", { text: THINKING_LABEL[t], attrs: { value: t } });
-    if (t === (state.cfg.thinking ?? DEFAULT_THINKING)) o.selected = true;
-    thinking.appendChild(o);
-  });
+  const thinkingHint = el("small");
+  const urlHint = el("small");
+  // 엔진에 맞는 추론 선택지와 안내로 다시 그린다. 값이 그 엔진에 없으면 가장 가까운 값으로 옮긴다.
+  const renderKindParts = (kind: EngineKind, current: ThinkingChoice) => {
+    const isGemini = kind === "gemini";
+    const value = convertThinking(current, isGemini);
+    thinking.replaceChildren(
+      ...thinkingChoices(kind).map((c) => {
+        const o = el("option", { text: c.label, attrs: { value: c.value } });
+        if (c.value === value) o.selected = true;
+        return o;
+      }),
+    );
+    thinkingHint.textContent = THINKING_HINT[isGemini ? "gemini" : "other"];
+    urlHint.textContent = URL_HINT[kind];
+  };
+  renderKindParts(state.kind, state.cfg.thinking ?? (state.kind === "gemini" ? DEFAULT_GEMINI_THINKING : DEFAULT_THINKING));
   const keyWarn = el("p", { cls: "key-warn", attrs: { role: "status" } });
   const checkBtn = el("button", { text: "연결 확인", attrs: { type: "button", id: "check-btn" } });
   const result = el("p", { cls: "check-result", attrs: { role: "status" } });
@@ -124,11 +172,11 @@ export function createSettingsPanel(
 
   const optionsBox = el("div", { cls: "engine-options" }, [
     row("답변 온도 (temperature)", temperature, `기본 ${DEFAULT_TEMPERATURE}. 비우면 서버 기본값을 써요. 낮을수록 같은 질문에 비슷하게 답해요.`),
-    row("추론(thinking)", thinking, "기본은 끄기예요. 엔진이 이 옵션을 거절하면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요."),
+    el("label", { cls: "row" }, [el("span", { cls: "label", text: "추론(thinking)" }), thinking, thinkingHint]),
   ]);
   const details = el("div", { cls: "settings" }, [
     row("엔진", select),
-    row("주소", baseUrl),
+    el("label", { cls: "row" }, [el("span", { cls: "label", text: "주소" }), baseUrl, urlHint]),
     row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
     keyWarn,
     row("생성 모델 (대화용)", model),
@@ -145,7 +193,7 @@ export function createSettingsPanel(
       apiKey: apiKey.value ? apiKey.value : undefined,
       model: model.value.trim(),
       temperature: parseTemperature(temperature.value),
-      thinking: parseThinking(thinking.value) ?? DEFAULT_THINKING,
+      thinking: parseThinking(thinking.value) ?? (select.value === "gemini" ? DEFAULT_GEMINI_THINKING : DEFAULT_THINKING),
     };
     save(state);
     keyWarn.textContent = shouldWarnInsecureKey(state.cfg.baseUrl, !!state.cfg.apiKey) ? INSECURE_KEY_WARNING : "";
@@ -169,6 +217,7 @@ export function createSettingsPanel(
     } else if (model.value.trim() === prev.model) {
       model.value = KIND_DEFAULTS[next].model;
     }
+    renderKindParts(next, parseThinking(thinking.value) ?? DEFAULT_THINKING);
     prevKind = next;
   });
   [select, baseUrl, apiKey, model, temperature, thinking].forEach((i) => i.addEventListener("input", invalidate));

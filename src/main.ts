@@ -11,6 +11,7 @@ import { renderLibrary } from "./ui/library";
 import { loadTheme, nextTheme, saveTheme, themeButtonText } from "./ui/theme";
 import type { Theme } from "./ui/theme";
 import { createSettingsPanel } from "./ui/settings";
+import { PRELOAD_DONE, PRELOAD_FAILED, preloadLabel } from "./ui/embed-status";
 import { detectOs, renderOriginGuide, shouldShowOriginGuide } from "./ui/ollama-guide";
 import type { Chunk } from "./types";
 
@@ -21,6 +22,8 @@ const statusEl = el("span", { cls: "status", text: "엔진: 확인 전", attrs: 
 // 상태 알약을 누르면 엔진 설정 팝업이 열린다.
 const statusPill = el("button", { cls: "pill-btn", attrs: { type: "button", title: "엔진 설정" } }, [statusEl]);
 statusPill.addEventListener("click", () => engineModal.open());
+// 임베딩 미리 받기 진행률(연결 확인 뒤). 끝나면 잠시 보였다가 지운다.
+const embedStatus = el("span", { cls: "embed-status", attrs: { role: "status", "aria-live": "polite" } });
 
 // 테마: 이 탭 안(sessionStorage)에서만 유지한다.
 let themeStore: Storage | null = null;
@@ -102,6 +105,8 @@ const settings = createSettingsPanel((r: ConnectionResult | null) => {
     statusEl.textContent = "엔진: 연결됨";
     statusEl.className = "status ok";
     showBanner(null);
+    engineReady = true;
+    preloadEmbedder();
   } else {
     statusEl.textContent = "엔진: 연결 안 됨";
     statusEl.className = "status bad";
@@ -118,7 +123,39 @@ const lazyEmbedder: QueryEmbedder = {
     }
     return realEmbedder.embedQuery(q, onProgress);
   },
+  async preload(onProgress) {
+    if (!realEmbedder) {
+      const { BrowserEmbedder } = await import("./embedding/browser");
+      realEmbedder = new BrowserEmbedder();
+    }
+    await realEmbedder.preload?.(onProgress);
+  },
 };
+// 연결 확인이 되면 첫 질문을 기다리지 않고 임베딩 모델을 뒤에서 받아 둔다.
+// 벡터가 없거나 맞지 않아 안전 모드(BM25)로 도는 경우는 받지 않는다. 한 번 받으면 다시 하지 않는다.
+let engineReady = false;
+let preloadState: "idle" | "running" | "done" = "idle";
+function preloadEmbedder(): void {
+  if (preloadState !== "idle" || !currentStore || storeSafeReason(currentStore)) return;
+  preloadState = "running";
+  lazyEmbedder
+    .preload?.((p) => {
+      embedStatus.textContent = preloadLabel(p);
+    })
+    .then(
+      () => {
+        preloadState = "done";
+        embedStatus.textContent = PRELOAD_DONE;
+        setTimeout(() => {
+          embedStatus.textContent = "";
+        }, 3000);
+      },
+      () => {
+        preloadState = "idle";
+        embedStatus.textContent = PRELOAD_FAILED;
+      },
+    );
+}
 // 평가 패널(F-10)이 채팅과 같은 자료·벡터를 쓰도록 현재 값을 공유한다.
 let currentChunks: Chunk[] = [];
 let currentStore: Vectorstore | null = null;
@@ -242,6 +279,7 @@ app.append(
     el("div", { cls: "top-in" }, [
       el("div", { cls: "logo" }, [el("i", { text: "b", attrs: { "aria-hidden": "true" } }), document.createTextNode("책논서재")]),
       el("div", { cls: "sp" }),
+      embedStatus,
       statusPill,
       iconBtn("i", "서재 안내", openAbout),
       themeBtn,
@@ -274,6 +312,8 @@ void loadChunks().then(({ chunks, source }) => {
 void loadVectorstore().then((v) => {
   currentStore = v;
   chat.setStore(v);
+  // 벡터보다 연결 확인이 먼저 끝났으면 여기서 미리 받기를 시작한다.
+  if (engineReady) preloadEmbedder();
   markLoaded("벡터", v !== null);
   // 파일이 없거나 모델·접두어가 앱과 다르면 채팅도 안전 모드로 돈다(같은 판정을 쓴다).
   if (storeSafeReason(v)) safeBanner.removeAttribute("hidden");

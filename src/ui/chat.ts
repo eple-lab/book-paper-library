@@ -21,6 +21,7 @@ import { createAnswerIdGenerator } from "../feedback/answer-id";
 import { createFeedbackStore } from "../feedback/store";
 import { createJudgeRunner } from "../judge/judge";
 import { createJudgePanel } from "./judge-panel";
+import { createBottomFollower } from "./scroll";
 import { renderPickedSources, renderSources } from "./sources";
 
 const JUDGE_TIMEOUT_MS = 90_000;
@@ -74,6 +75,7 @@ export function createChat(
   const nextAnswerId = createAnswerIdGenerator((id) => feedback.get(id) !== undefined);
 
   const log = el("div", { cls: "log", attrs: { "aria-live": "polite" } });
+  const follower = createBottomFollower(log);
   const input = el("textarea", {
     attrs: { id: "question", rows: "3", maxlength: String(MAX_INPUT), placeholder: "기분이나 상황을 말해 보세요. 예: 마음이 지쳤는데 무엇을 읽을까?" },
   });
@@ -142,7 +144,7 @@ export function createChat(
       label.textContent = LAYER_LABEL[layer];
     };
     log.appendChild(bubble);
-    log.scrollTop = log.scrollHeight;
+    follower.pin();
 
     const stage = el("div", { cls: "tag stage" });
     bubble.appendChild(stage);
@@ -235,7 +237,7 @@ export function createChat(
           (t) => {
             raw += t;
             textNode.data = visibleText(raw);
-            log.scrollTop = log.scrollHeight;
+            follower.update();
           },
         );
         const knownIds = r.chunks.map((c) => c.id);
