@@ -51,18 +51,7 @@ npm test      # 테스트 실행 (vitest run)
 
 ## 문서
 
-| 문서 | 내용 |
-| --- | --- |
-| [docs/00-overview.md](docs/00-overview.md) | 개요, 범위, 폴더 구조, 근거 자료 규칙, 외부 엔진 |
-| [docs/01-prd.md](docs/01-prd.md) | 문제 정의, 타겟 유저, 기능(F-01~F-11)과 구현 상태, 근거 자료 계획, 청크 스키마, 화면 구성, 예외 상황, 완성 기준, 평가 계획 |
-| [docs/02-decisions.md](docs/02-decisions.md) | 확정 결정 기록(D1~D22), 미정 항목, 가정, 시험 기록 |
-| [docs/03-architecture.md](docs/03-architecture.md) | 요청 흐름, 하이브리드 검색, 거절 설계, 프롬프트 조립, 엔진 어댑터, 데이터 형식, 배포, 판정 |
-| [docs/04-security.md](docs/04-security.md) | 공개 저장소 보안 기준, 키 관리, 인젝션 방어, 커밋 전 점검, 테스트 항목 |
-| [docs/05-work-plan.md](docs/05-work-plan.md) | 작업 순서, 역할, 이슈 형식과 목록 |
-| [docs/06-acceptance.md](docs/06-acceptance.md) | 수용 기준 체크리스트(기능별 확인 항목과 확인 방법) |
-| [docs/07-wrap-up.md](docs/07-wrap-up.md) | 마무리 기록: 이슈별 처리 근거, 최종 평가 결과(47문항), 남은 한계, Pages 확인 |
-| [docs/08-judge-comparison.md](docs/08-judge-comparison.md) | 판정기 옛/새 비교: 바꾼 이유, 프롬프트·계산 차이, 전후 수치 |
-| [docs/09-engine-setup.md](docs/09-engine-setup.md) | 엔진 연결 방법: Ollama(OLLAMA_ORIGINS), vLLM(ngrok), 브라우저 임베딩 모델 |
+기획·설계·결정·평가 문서와 각 문서의 설명은 [docs/README.md](docs/README.md)에 있습니다.
 
 ## 저작권과 이용 범위
 
