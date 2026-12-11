@@ -98,7 +98,7 @@ describe("GeminiAdapter.generate", () => {
     expect(body(f.calls[0])).toEqual({
       contents: [{ role: "user", parts: [{ text: "질문" }] }],
       systemInstruction: { parts: [{ text: "시스템 지시" }] },
-      generationConfig: { temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
+      generationConfig: { temperature: 0.3 },
     });
   });
 
@@ -129,6 +129,58 @@ describe("GeminiAdapter.generate", () => {
     expect(f.calls).toHaveLength(1);
     expect(e.code).toBe("unauthorized");
     expect(e.message).not.toContain("API key not valid");
+  });
+
+  it("기본 모델은 이름이 고정된 gemini-3.5-flash-lite다(별칭 아님)", () => {
+    expect(GEMINI_DEFAULTS.model).toBe("gemini-3.5-flash-lite");
+  });
+
+  it("503이면 잠시 뒤 한 번만 다시 보내고, 성공하면 답을 낸다", async () => {
+    let n = 0;
+    const f = fakeFetch(() => (++n === 1 ? json({ error: { status: "UNAVAILABLE" } }, 503) : sse([chunk([{ text: "답" }])])));
+    let out = "";
+    await new GeminiAdapter(cfg, f.fn, 0).generate(req(), (t) => (out += t));
+    expect(f.calls).toHaveLength(2);
+    expect(body(f.calls[1])).toEqual(body(f.calls[0]));
+    expect(out).toBe("답");
+  });
+
+  it("다시 보내도 503·429면 상태 코드가 든 안내를 낸다(재시도는 한 번)", async () => {
+    for (const [status, text] of [
+      [503, "(503)"],
+      [429, "(429)"],
+    ] as const) {
+      const f = fakeFetch(() => json({}, status));
+      const e = (await new GeminiAdapter(cfg, f.fn, 0).generate(req(), () => {}).catch((x) => x)) as EngineError;
+      expect(f.calls).toHaveLength(2);
+      expect(e.message).toContain(text);
+    }
+  });
+
+  it("옵션을 뺀 뒤 503이 나면, 다시 보낼 때도 옵션 없이 보낸다", async () => {
+    let n = 0;
+    const f = fakeFetch(() => (++n === 1 ? json({}, 400) : n === 2 ? json({}, 503) : sse([chunk([{ text: "답" }])])));
+    await new GeminiAdapter(cfg, f.fn, 0).generate(req(), () => {});
+    expect(f.calls).toHaveLength(3);
+    expect("generationConfig" in body(f.calls[2])).toBe(false);
+  });
+
+  it("그 밖의 오류는 HTTP 상태만 붙이고 본문은 보이지 않는다", async () => {
+    const f = fakeFetch(() => json({ error: { message: "내부 비밀 정보" } }, 500));
+    const e = (await new GeminiAdapter(cfg, f.fn, 0).generate(req(), () => {}).catch((x) => x)) as EngineError;
+    expect(f.calls).toHaveLength(1);
+    expect(e.message).toContain("HTTP 500");
+    expect(e.message).not.toContain("내부 비밀");
+  });
+
+  it("재시도 대기 중 취소하면 조용히 끝난다", async () => {
+    const ac = new AbortController();
+    const f = fakeFetch(() => {
+      setTimeout(() => ac.abort(), 0);
+      return json({}, 503);
+    });
+    await expect(new GeminiAdapter(cfg, f.fn, 50).generate(req({ signal: ac.signal }), () => {})).resolves.toBeUndefined();
+    expect(f.calls).toHaveLength(1);
   });
 
   it("스트림 중 error 객체가 오면 일반 오류, 취소하면 조용히 끝난다", async () => {

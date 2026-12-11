@@ -49,13 +49,16 @@ export function ollamaOptionFields(opts: OptionInput): Record<string, unknown> {
   return out;
 }
 
-/** Gemini generateContent의 generationConfig. 추론 끄기는 thinkingBudget 0, 켜기는 -1(모델이 정함). 비면 {}. */
+/**
+ * Gemini generateContent의 generationConfig. 비면 {}.
+ * 추론 "끄기"는 아무것도 보내지 않는다: 3.x 모델은 thinkingBudget 0을 400으로 거절하고(2026-12-11 gemini-3.5-flash-lite 실측),
+ * 옵션 없이 보내면 그 모델은 추론 토큰 없이 0.8초에 답했다. "켜기"는 3.x 방식의 thinkingLevel을 보낸다.
+ */
 export function geminiGenerationConfig(opts: OptionInput): Record<string, unknown> {
   const { t, th } = resolved(opts);
   const out: Record<string, unknown> = {};
   if (t !== null) out.temperature = t;
-  if (th === "off") out.thinkingConfig = { thinkingBudget: 0 };
-  else if (th === "on") out.thinkingConfig = { thinkingBudget: -1 };
+  if (th === "on") out.thinkingConfig = { thinkingLevel: "high" };
   return out;
 }
 

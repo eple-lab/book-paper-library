@@ -4,8 +4,11 @@ import type { ConnectionResult, EngineAdapter, EngineConfig, GenerateRequest } f
 
 export const GEMINI_DEFAULTS = {
   baseUrl: "https://generativelanguage.googleapis.com",
-  /** 최신 Flash를 가리키는 별칭. 다른 모델은 화면에서 바꾼다. */
-  model: "gemini-flash-latest",
+  /**
+   * 이름이 고정된 가벼운 모델. 2026-12-11 같은 키로 실측: gemini-3.5-flash-lite 0.8초(추론 토큰 없음),
+   * 최신 별칭 gemini-flash-latest는 503·429가 반복됐다. 다른 모델은 화면에서 모델 ID로 바꾼다.
+   */
+  model: "gemini-3.5-flash-lite",
 } as const;
 
 type FetchFn = typeof fetch;
@@ -49,7 +52,28 @@ function toEngineError(status: number, body: string): EngineError {
   }
   if (status === 404) return new EngineError(MSG.modelMissing, "model-missing", 404);
   if (status === 429) return new EngineError(MSG.rateLimited, "error", 429);
-  return new EngineError(MSG.generic, "error", status);
+  if (status === 503) return new EngineError(MSG.overloaded, "error", 503);
+  // 원인을 알 수 있게 상태 코드만 붙인다(응답 본문은 노출하지 않는다).
+  return new EngineError(`${MSG.generic} (HTTP ${status})`, "error", status);
+}
+
+/** 일시적인 서버 상태(붐빔·한도)라 한 번 기다렸다 다시 보낼 만한 상태 코드. */
+const RETRYABLE = new Set([429, 503]);
+
+/** signal로 취소할 수 있는 대기. */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    const t = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 /** Gemini API(generateContent, SSE 스트리밍) 어댑터. 대화 전용이다(임베딩은 브라우저가 한다). */
@@ -59,6 +83,8 @@ export class GeminiAdapter implements EngineAdapter {
   constructor(
     private cfg: EngineConfig,
     private fetchFn: FetchFn = (...a) => fetch(...a),
+    /** 503·429 뒤 한 번 다시 보내기 전 기다리는 시간(테스트는 0). */
+    private retryDelayMs = 2000,
   ) {}
 
   async checkConnection(cfg: EngineConfig = this.cfg): Promise<ConnectionResult> {
@@ -106,14 +132,21 @@ export class GeminiAdapter implements EngineAdapter {
       });
 
     let res: Response;
+    let withOptions = true;
     try {
-      res = await post(true);
+      res = await post(withOptions);
       // 모델이 옵션(예: 추론 끄기)을 받지 않아 400이면 옵션 없이 한 번만 다시 보낸다. 키 오류는 다시 보내지 않는다.
       if (res.status === 400 && hasOptions) {
         const body = await readErrorText(res);
         if (KEY_INVALID_RE.test(body)) throw toEngineError(400, body);
-        res = await post(false);
+        withOptions = false;
+        res = await post(withOptions);
         if (res.ok) req.onNotice?.(OPTIONS_DROPPED_NOTICE);
+      }
+      // 서버가 붐비거나(503) 잠깐 한도에 걸리면(429) 잠시 뒤 한 번만 다시 보낸다.
+      if (RETRYABLE.has(res.status)) {
+        await sleep(this.retryDelayMs, req.signal);
+        res = await post(withOptions);
       }
     } catch (e) {
       if (e instanceof EngineError) throw e;

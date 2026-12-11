@@ -55,6 +55,7 @@ export const MSG = {
   generic: "엔진에서 오류가 났어요. 잠시 뒤 다시 시도해 주세요.",
   unreachableGemini: "Gemini API에 연결하지 못했어요. 인터넷 연결과 주소를 확인해 주세요.",
   keyRequired: "Gemini API는 접속 키(API 키)가 필요해요. 키를 넣고 다시 확인해 주세요.",
-  rateLimited: "요청 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.",
+  rateLimited: "요청 한도를 넘었어요(429). 무료 키는 분당·하루 한도가 있어요. 잠시 뒤 다시 시도하거나 다른 모델을 써 보세요.",
+  overloaded: "Gemini 서버가 붐벼요(503). 잠시 뒤 다시 시도하거나 다른 모델을 써 보세요.",
   notImplemented: "아직 구현되지 않은 엔진입니다.",
 } as const;

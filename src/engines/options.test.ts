@@ -51,9 +51,9 @@ describe("엔진별 옵션 모양", () => {
     expect(ollamaOptionFields({ temperature: 0, thinking: "on" })).toEqual({ options: { temperature: 0 }, think: true });
     expect(ollamaOptionFields({ temperature: null, thinking: "default" })).toEqual({});
   });
-  it("Gemini: 추론 끄기는 thinkingBudget 0, 켜기는 -1, 서버 기본이면 비운다", () => {
-    expect(geminiGenerationConfig({})).toEqual({ temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } });
-    expect(geminiGenerationConfig({ temperature: 1, thinking: "on" })).toEqual({ temperature: 1, thinkingConfig: { thinkingBudget: -1 } });
+  it("Gemini: 추론 끄기는 보내지 않고(3.x가 thinkingBudget 0을 거절), 켜기는 thinkingLevel, 서버 기본이면 비운다", () => {
+    expect(geminiGenerationConfig({})).toEqual({ temperature: 0.3 });
+    expect(geminiGenerationConfig({ temperature: 1, thinking: "on" })).toEqual({ temperature: 1, thinkingConfig: { thinkingLevel: "high" } });
     expect(geminiGenerationConfig({ temperature: null, thinking: "default" })).toEqual({});
   });
 });
