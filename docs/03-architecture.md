@@ -45,7 +45,7 @@ book-paper-library/
 │   ├── rag/               # 프롬프트 조립, external_content 감싸기, KST 시간 컨텍스트, 인젝션 탐지
 │   ├── refusal/           # 거절 겹(인젝션·위기·정보 요청·근거 약함·모델), 표식 처리, 고정 문구
 │   ├── embedding/         # 브라우저 임베딩 (Transformers.js + ONNX Runtime WASM)
-│   ├── engines/           # 엔진 어댑터: Ollama, vLLM (Gemini는 예정)
+│   ├── engines/           # 엔진 어댑터: Ollama, vLLM, Gemini (#87)
 │   ├── judge/             # LLM-as-a-Judge 판정 (D17)
 │   ├── feedback/          # 답변 피드백 저장
 │   ├── eval/              # 평가 실행(숏·빠른·전체), 외국 문자 감지

@@ -14,6 +14,7 @@ const ALLOWED_HOSTS = new Map([
   ["localhost:11434", "Ollama 기본 주소(사용자 PC의 엔진)"],
   ["localhost:5173", "Ollama 안내 화면의 예시 주소(Vite 개발 서버 기본 주소, 사용자 PC 안에서만 의미 있음)"],
   ["127.0.0.1:11434","Ollama 기본 주소(루프백 표기)"],
+  ["generativelanguage.googleapis.com", "Gemini API 기본 주소(사용자가 키를 넣고 고를 때만 브라우저가 직접 부름)"],
   ["huggingface.co", "임베딩 모델 파일 다운로드(D13, 브라우저가 직접 받음)"],
   ["cdn.jsdelivr.net", "onnxruntime-web이 WASM 파일을 받는 기본 주소(라이브러리 내장)"],
   // 아래는 라이브러리 주석에 적힌 문서 링크로, 실행 중 접속하지 않는다.

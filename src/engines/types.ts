@@ -3,9 +3,9 @@ export interface EngineConfig {
   apiKey?: string;
   /** 답변 생성용 모델 */
   model: string;
-  /** vLLM 답변 온도. 없으면 기본 0.3, null이면 서버 기본(보내지 않음). */
+  /** 답변 온도(모든 엔진). 없으면 기본 0.3, null이면 서버 기본(보내지 않음). */
   temperature?: number | null;
-  /** vLLM 추론(thinking). 없으면 기본 "off", "default"면 서버 기본(보내지 않음). */
+  /** 추론(thinking, 모든 엔진). 없으면 기본 "off", "default"면 서버 기본(보내지 않음). */
   thinking?: "off" | "on" | "default";
 }
 
@@ -53,5 +53,8 @@ export const MSG = {
   embedOnly: "이 모델은 임베딩 전용이라 대화에 쓸 수 없어요. 대화용 모델을 고르세요.",
   modelMissing: "선택한 모델이 엔진에 없어요. 모델 이름을 확인해 주세요.",
   generic: "엔진에서 오류가 났어요. 잠시 뒤 다시 시도해 주세요.",
+  unreachableGemini: "Gemini API에 연결하지 못했어요. 인터넷 연결과 주소를 확인해 주세요.",
+  keyRequired: "Gemini API는 접속 키(API 키)가 필요해요. 키를 넣고 다시 확인해 주세요.",
+  rateLimited: "요청 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.",
   notImplemented: "아직 구현되지 않은 엔진입니다.",
 } as const;

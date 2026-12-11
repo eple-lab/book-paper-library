@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { OllamaAdapter } from "./ollama";
-import { GeminiAdapter } from "./gemini";
 import { EngineError } from "./types";
 import type { EngineConfig, GenerateRequest } from "./types";
 
@@ -82,6 +81,8 @@ describe("OllamaAdapter.generate", () => {
     expect(JSON.parse(f.calls[0].init.body as string)).toEqual({
       model: "llama3.2",
       stream: true,
+      think: false,
+      options: { temperature: 0.3 },
       messages: [
         { role: "system", content: "시스템 지시" },
         { role: "user", content: "사용자 질문" },
@@ -333,12 +334,48 @@ describe("OllamaAdapter.checkConnection", () => {
   });
 });
 
-describe("미구현 어댑터 (Gemini)", () => {
-  const cfg: EngineConfig = { baseUrl: "http://localhost:8000", model: "m" };
+describe("OllamaAdapter 옵션(온도·추론)과 400 재시도", () => {
+  const body = (c: FetchCall) => JSON.parse(c.init.body as string);
+  const done = () => ndjsonResponse([enc.encode('{"message":{"content":"답"},"done":true}\n')]);
 
-  it("GeminiAdapter: checkConnection은 not-implemented, generate는 reject", async () => {
-    const a = new GeminiAdapter(cfg);
-    expect((await a.checkConnection()).code).toBe("not-implemented");
-    await expect(a.generate(req(), () => {})).rejects.toThrow();
+  it("온도 0.7·추론 켜기는 options.temperature와 think:true로 보낸다", async () => {
+    const f = fakeFetch(done);
+    await new OllamaAdapter({ ...baseCfg, temperature: 0.7, thinking: "on" }, f.fn).generate(req(), () => {});
+    expect(body(f.calls[0]).options).toEqual({ temperature: 0.7 });
+    expect(body(f.calls[0]).think).toBe(true);
+  });
+
+  it("온도 null·추론 서버 기본이면 두 필드를 보내지 않는다", async () => {
+    const f = fakeFetch(done);
+    await new OllamaAdapter({ ...baseCfg, temperature: null, thinking: "default" }, f.fn).generate(req(), () => {});
+    expect("options" in body(f.calls[0])).toBe(false);
+    expect("think" in body(f.calls[0])).toBe(false);
+  });
+
+  it("400이면 옵션을 뺀 요청을 한 번 더 보내고 안내한다", async () => {
+    let n = 0;
+    const f = fakeFetch(() => (++n === 1 ? jsonResponse({ error: "\"think\" is not supported" }, 400) : done()));
+    const notices: string[] = [];
+    let out = "";
+    await new OllamaAdapter(baseCfg, f.fn).generate(req({ onNotice: (m) => notices.push(m) }), (t) => (out += t));
+    expect(f.calls).toHaveLength(2);
+    expect("think" in body(f.calls[1])).toBe(false);
+    expect("options" in body(f.calls[1])).toBe(false);
+    expect(out).toBe("답");
+    expect(notices).toHaveLength(1);
+  });
+
+  it("임베딩 전용 모델의 400은 다시 보내지 않고 그 안내를 낸다", async () => {
+    const f = fakeFetch(() => jsonResponse({ error: "\"x\" does not support chat" }, 400));
+    const e = await errorOf(new OllamaAdapter(baseCfg, f.fn).generate(req(), () => {}));
+    expect(f.calls).toHaveLength(1);
+    expect((e as EngineError).code).toBe("embed-only-model");
+  });
+
+  it("다시 보낸 요청도 400이면 오류를 낸다(무한 재시도 없음)", async () => {
+    const f = fakeFetch(() => jsonResponse({ error: "bad" }, 400));
+    const e = await errorOf(new OllamaAdapter(baseCfg, f.fn).generate(req(), () => {}));
+    expect(f.calls).toHaveLength(2);
+    expect(e).toBeInstanceOf(EngineError);
   });
 });

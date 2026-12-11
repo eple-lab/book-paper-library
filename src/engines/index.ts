@@ -6,7 +6,7 @@ import type { EngineAdapter, EngineConfig, EngineKind } from "./types";
 export * from "./types";
 export { OllamaAdapter, OLLAMA_DEFAULTS } from "./ollama";
 export { VllmAdapter } from "./vllm";
-export { GeminiAdapter } from "./gemini";
+export { GeminiAdapter, GEMINI_DEFAULTS } from "./gemini";
 
 export function createAdapter(kind: EngineKind, cfg: EngineConfig): EngineAdapter {
   switch (kind) {
