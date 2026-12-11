@@ -179,7 +179,7 @@ export function renderOriginGuide(opts: {
     after,
   ];
 
-  const retry = el("button", { text: "다시 확인", attrs: { type: "button" } });
+  const retry = el("button", { cls: "retry", text: "다시 확인", attrs: { type: "button" } });
   retry.addEventListener("click", opts.onRetry);
   children.push(retry);
   return el("div", { cls: "origin-guide", attrs: { role: "region", "aria-label": "Ollama 연결 안내" } }, children);

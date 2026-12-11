@@ -170,6 +170,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .origin-guide .code { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; background: #050b16; color: #d8e2f2; border: 1px solid var(--line); border-radius: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
 .origin-guide .code .cmd { flex: 1; overflow: auto; white-space: pre; }
 .origin-guide .code button { border: 0; background: var(--mint); color: var(--mint-ink); border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.origin-guide .os-after { display: block; margin: 4px 0 14px; color: var(--muted); }
+.origin-guide .retry { display: block; border: 0; background: var(--mint); color: var(--mint-ink); border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 600; }
 .os-guide { margin: 8px 0; }
 .library { margin: 8px 0; }
 .library summary { cursor: pointer; }
