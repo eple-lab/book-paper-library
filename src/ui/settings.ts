@@ -1,4 +1,4 @@
-import { OLLAMA_DEFAULTS, createAdapter } from "../engines";
+import { GEMINI_DEFAULTS, OLLAMA_DEFAULTS, createAdapter } from "../engines";
 import type { ConnectionResult, EngineConfig, EngineKind } from "../engines";
 import { DEFAULT_TEMPERATURE, DEFAULT_THINKING, parseTemperature, parseThinking } from "../engines/options";
 import type { Thinking } from "../engines/options";
@@ -14,7 +14,14 @@ export interface Settings {
 const KIND_LABEL: Record<EngineKind, string> = {
   ollama: "Ollama (내 컴퓨터)",
   vllm: "vLLM (ngrok)",
-  gemini: "Gemini API (준비 중)",
+  gemini: "Gemini API",
+};
+
+/** 엔진을 바꿀 때 채울 기본 주소·모델. vLLM은 ngrok 주소가 매번 달라 비워 둔다. */
+const KIND_DEFAULTS: Record<EngineKind, { baseUrl: string; model: string }> = {
+  ollama: OLLAMA_DEFAULTS,
+  vllm: { baseUrl: "", model: "" },
+  gemini: GEMINI_DEFAULTS,
 };
 
 const STORAGE_KEY = "bpl.settings.v1";
@@ -115,21 +122,17 @@ export function createSettingsPanel(
       hint ? el("small", { text: hint }) : null,
     ]);
 
-  const optionsBox = el("div", { cls: "vllm-options" }, [
+  const optionsBox = el("div", { cls: "engine-options" }, [
     row("답변 온도 (temperature)", temperature, `기본 ${DEFAULT_TEMPERATURE}. 비우면 서버 기본값을 써요. 낮을수록 같은 질문에 비슷하게 답해요.`),
     row("추론(thinking)", thinking, "기본은 끄기예요. 엔진이 이 옵션을 거절하면(400 오류) 옵션 없이 한 번 다시 시도하고 알려 드려요."),
   ]);
-  const showOptions = () => {
-    if (select.value === "vllm") optionsBox.removeAttribute("hidden");
-    else optionsBox.setAttribute("hidden", "");
-  };
   const details = el("div", { cls: "settings" }, [
     row("엔진", select),
     row("주소", baseUrl),
     row("접속 키 (선택)", apiKey, "키는 이 탭의 메모리에만 있고 저장되지 않아요."),
     keyWarn,
     row("생성 모델 (대화용)", model),
-    // vLLM 전용 옵션(Ollama는 이번 범위 밖이라 숨긴다). 효과는 시험 전에는 알 수 없다.
+    // 온도·추론 옵션은 세 엔진 모두 쓴다(요청 모양만 다르다). 효과는 엔진에서 시험하기 전에는 알 수 없다.
     optionsBox,
     el("div", { cls: "row" }, [checkBtn]),
     result,
@@ -144,7 +147,6 @@ export function createSettingsPanel(
       temperature: parseTemperature(temperature.value),
       thinking: parseThinking(thinking.value) ?? DEFAULT_THINKING,
     };
-    showOptions();
     save(state);
     keyWarn.textContent = shouldWarnInsecureKey(state.cfg.baseUrl, !!state.cfg.apiKey) ? INSECURE_KEY_WARNING : "";
   };
@@ -155,6 +157,20 @@ export function createSettingsPanel(
     sync();
     notify();
   };
+  // 엔진을 바꾸면, 주소가 비었거나 이전 엔진의 기본값 그대로일 때만 새 엔진의 기본 주소·모델로 바꾼다(직접 넣은 값은 그대로 둔다).
+  let prevKind = state.kind;
+  select.addEventListener("input", () => {
+    const next = select.value as EngineKind;
+    const prev = KIND_DEFAULTS[prevKind];
+    const url = baseUrl.value.trim();
+    if (!url || url === prev.baseUrl) {
+      baseUrl.value = KIND_DEFAULTS[next].baseUrl;
+      model.value = KIND_DEFAULTS[next].model;
+    } else if (model.value.trim() === prev.model) {
+      model.value = KIND_DEFAULTS[next].model;
+    }
+    prevKind = next;
+  });
   [select, baseUrl, apiKey, model, temperature, thinking].forEach((i) => i.addEventListener("input", invalidate));
 
   let checking = false;

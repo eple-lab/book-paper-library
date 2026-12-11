@@ -212,7 +212,7 @@ progress { width: 100%; max-width: 320px; }
   .msg.user { max-width: 92%; }
 }
 .log:empty { display: none; }
-.vllm-options[hidden] { display: none; }
+.engine-options[hidden] { display: none; }
 
 /* 헤더의 엔진 상태 알약(버튼) */
 .pill-btn { padding: 0; border: 0; background: none; border-radius: 999px; cursor: pointer; }

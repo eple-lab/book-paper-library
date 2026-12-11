@@ -1,3 +1,4 @@
+import { OPTIONS_DROPPED_NOTICE, ollamaOptionFields } from "./options";
 import { EngineError, MSG } from "./types";
 import type { ConnectionResult, EngineAdapter, EngineConfig, GenerateRequest } from "./types";
 
@@ -26,11 +27,13 @@ async function readErrorText(res: Response): Promise<string> {
   }
 }
 
+const EMBED_ONLY_RE = /does not support (chat|generate)/i;
+
 /** HTTP 오류를 일반 문구의 EngineError로 바꾼다. 본문은 판정에만 쓰고 노출하지 않는다. */
 async function toEngineError(res: Response): Promise<EngineError> {
   const body = await readErrorText(res);
   if (res.status === 401 || res.status === 403) return new EngineError(MSG.unauthorized, "unauthorized", res.status);
-  if (res.status === 400 && /does not support (chat|generate)/i.test(body)) {
+  if (res.status === 400 && EMBED_ONLY_RE.test(body)) {
     return new EngineError(MSG.embedOnly, "embed-only-model", 400);
   }
   if (res.status === 404) return new EngineError(MSG.modelMissing, "model-missing", 404);
@@ -88,15 +91,29 @@ export class OllamaAdapter implements EngineAdapter {
     if (req.system) messages.push({ role: "system", content: req.system });
     messages.push({ role: "user", content: req.prompt });
 
-    let res: Response;
-    try {
-      res = await this.fetchFn(`${trimUrl(this.cfg.baseUrl)}/api/chat`, {
+    const url = `${trimUrl(this.cfg.baseUrl)}/api/chat`;
+    const post = (extra: Record<string, unknown>): Promise<Response> =>
+      this.fetchFn(url, {
         method: "POST",
         headers: headers(this.cfg),
-        body: JSON.stringify({ model: this.cfg.model, messages, stream: true }),
+        body: JSON.stringify({ model: this.cfg.model, messages, stream: true, ...extra }),
         signal: req.signal,
       });
+    const options = ollamaOptionFields(this.cfg);
+
+    let res: Response;
+    try {
+      res = await post(options);
+      // 옛 Ollama나 추론을 못 하는 모델이 옵션(think 등)을 거절해 400이면, 옵션 없이 한 번만 다시 보낸다.
+      // 임베딩 전용 모델의 400은 옵션 탓이 아니므로 다시 보내지 않고 그 안내를 낸다.
+      if (res.status === 400 && Object.keys(options).length > 0) {
+        const body = await readErrorText(res);
+        if (EMBED_ONLY_RE.test(body)) throw new EngineError(MSG.embedOnly, "embed-only-model", 400);
+        res = await post({});
+        if (res.ok) req.onNotice?.(OPTIONS_DROPPED_NOTICE);
+      }
     } catch (e) {
+      if (e instanceof EngineError) throw e;
       if (isAbort(e) || req.signal.aborted) return;
       throw new EngineError(MSG.unreachable, "unreachable");
     }

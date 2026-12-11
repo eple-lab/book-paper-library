@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TEMPERATURE, parseTemperature, parseThinking, requestOptionFields } from "./options";
+import {
+  DEFAULT_TEMPERATURE,
+  geminiGenerationConfig,
+  ollamaOptionFields,
+  parseTemperature,
+  parseThinking,
+  requestOptionFields,
+} from "./options";
 
 describe("requestOptionFields", () => {
   it("기본: 온도 0.3, 추론 끄기", () => {
@@ -35,5 +42,18 @@ describe("parseTemperature / parseThinking", () => {
     expect(parseThinking("default")).toBe("default");
     expect(parseThinking("x")).toBeNull();
     expect(parseThinking(1)).toBeNull();
+  });
+});
+
+describe("엔진별 옵션 모양", () => {
+  it("Ollama: 기본은 options.temperature 0.3과 think:false, 서버 기본이면 비운다", () => {
+    expect(ollamaOptionFields({})).toEqual({ options: { temperature: 0.3 }, think: false });
+    expect(ollamaOptionFields({ temperature: 0, thinking: "on" })).toEqual({ options: { temperature: 0 }, think: true });
+    expect(ollamaOptionFields({ temperature: null, thinking: "default" })).toEqual({});
+  });
+  it("Gemini: 추론 끄기는 thinkingBudget 0, 켜기는 -1, 서버 기본이면 비운다", () => {
+    expect(geminiGenerationConfig({})).toEqual({ temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } });
+    expect(geminiGenerationConfig({ temperature: 1, thinking: "on" })).toEqual({ temperature: 1, thinkingConfig: { thinkingBudget: -1 } });
+    expect(geminiGenerationConfig({ temperature: null, thinking: "default" })).toEqual({});
   });
 });
