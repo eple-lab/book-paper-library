@@ -21,4 +21,5 @@
 | [ui-mockup-2.html](ui-mockup-2.html) | 화면 디자인 시안 2(진청+민트). 앱 화면의 기준 |
 | [evidence/](evidence/) | 평가 원본 결과 JSON(2026-12-04, vLLM). 요약은 07 3절 |
 | [images/](images/) | 문서에 넣은 캡처 |
+| [images/test-2026-12-04/](images/test-2026-12-04/) | 2026-12-04 vLLM 화면 시험 캡처 6장(첫 화면, 추천·근거 접힘/펼침, 인사, 위기 표현, 범위 밖 거절). 루트 README "화면"에 씀 |
 | [assets/](assets/) | 버그 재현 캡처(bug-captures/) |

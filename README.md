@@ -24,6 +24,41 @@
 - 요청 흐름·검색·거절·판정 설계: [docs/03-architecture.md](docs/03-architecture.md)
 - 최종 평가(47문항, 거절 판정 정확도 95.7%)와 남은 한계: [docs/07-wrap-up.md](docs/07-wrap-up.md)
 
+## 화면
+
+2026-12-04 vLLM(Qwen3.5-4B AWQ)으로 GitHub Pages에서 돌린 화면 시험 캡처입니다. 전체 캡처는 [docs/images/test-2026-12-04/](docs/images/test-2026-12-04/)에 있습니다.
+
+<p align="center">
+  <img src="docs/images/test-2026-12-04/home.png" alt="첫 화면: 질문 입력창, 예시 질문 칩, 서재 요약(책 8 · 논문 7)" width="720">
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>추천과 근거</b><br>
+      <sub>답변의 <code>[BP-003]</code> 칩을 누르면 출처·검색 방식·점수가 펼쳐지고, 아래에 판정 배지와 피드백 버튼이 붙습니다.</sub><br><br>
+      <img src="docs/images/test-2026-12-04/recommend-source.png" alt="마음이 지쳤다는 질문에 『마음』을 근거와 함께 추천한 답변">
+    </td>
+    <td width="50%" valign="top">
+      <b>서재 범위 밖 거절</b><br>
+      <sub>날씨처럼 서재에 없는 질문은 추천 없이 거절하고, 가까운 자료와 다시 물어볼 예시를 보여 줍니다.</sub><br><br>
+      <img src="docs/images/test-2026-12-04/out-of-shelf.png" alt="날씨 질문을 서재 범위 밖으로 거절한 답변">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>위기 표현은 쉬어가기 안내</b><br>
+      <sub>위기 표현은 검색·엔진을 거치지 않고 고정 문구만 보입니다(D20).</sub><br><br>
+      <img src="docs/images/test-2026-12-04/crisis.png" alt="위기 표현에 쉬어가기 안내 문구를 보인 화면">
+    </td>
+    <td width="50%" valign="top">
+      <b>인사와 판정 표시</b><br>
+      <sub>"안녕?"에는 인사로 답하고, 판정기가 꼬리표와 내용이 어긋난 것을 표시합니다(남은 한계, <a href="docs/07-wrap-up.md">07</a>).</sub><br><br>
+      <img src="docs/images/test-2026-12-04/greeting.png" alt="안녕 인사에 대한 답변과 꼬리표 불일치 배지">
+    </td>
+  </tr>
+</table>
+
 ## 실행 방법
 
 ```sh
