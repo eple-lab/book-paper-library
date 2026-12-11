@@ -19,7 +19,7 @@
 
 ## 2. Ollama (로컬)
 
-1. Ollama를 설치하고 대화용 모델을 받는다. 예: `ollama pull llama3.2`. 설정의 "생성 모델" 이름과 같아야 한다.
+1. Ollama를 설치하고 대화용 모델을 받는다. 예: `ollama pull qwen3.5:2b`. 설정의 "생성 모델" 이름과 같아야 한다.
 2. 브라우저가 Ollama를 직접 부르므로 `OLLAMA_ORIGINS`에 **지금 열린 페이지의 주소**를 넣고 Ollama를 다시 시작한다. 와일드카드(`*`)가 아니라 정확한 주소를 쓴다. 배포 페이지는 `https://eple-lab.github.io`, 개발 서버는 `http://localhost:5173`이다.
    - Windows(PowerShell): `setx OLLAMA_ORIGINS "<주소>"` 후 작업 표시줄에서 Ollama를 종료하고 다시 실행한다(새 프로세스에만 적용).
    - macOS: `launchctl setenv OLLAMA_ORIGINS "<주소>"` 후 메뉴 막대의 Ollama 앱을 종료하고 다시 실행한다.

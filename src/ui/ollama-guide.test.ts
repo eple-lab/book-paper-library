@@ -206,11 +206,11 @@ describe("buildOriginGuides", () => {
 });
 
 describe("CHECK_STEPS", () => {
-  it("3개 항목이 있고 ollama serve, ollama pull llama3.2, Chrome을 언급한다", () => {
+  it("3개 항목이 있고 ollama serve, ollama pull qwen3.5:2b, Chrome을 언급한다", () => {
     expect(CHECK_STEPS).toHaveLength(3);
     const joined = CHECK_STEPS.join("\n");
     expect(joined).toContain("ollama serve");
-    expect(joined).toContain("ollama pull llama3.2");
+    expect(joined).toContain("ollama pull qwen3.5:2b");
     expect(joined).toContain("Chrome");
   });
 
