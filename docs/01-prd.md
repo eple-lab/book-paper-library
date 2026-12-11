@@ -193,7 +193,7 @@
 
 ## 13. 사용자 설정과 지원 환경
 
-1. 로컬 엔진을 쓰려면 Ollama를 설치하고 대화용 모델(예: `llama3.2`)을 받는다. 임베딩 모델은 브라우저가 알아서 받는다.
+1. 로컬 엔진을 쓰려면 Ollama를 설치하고 대화용 모델(예: `qwen3.5:2b`)을 받는다. 임베딩 모델은 브라우저가 알아서 받는다.
 2. 로컬 Ollama를 부르려면 `OLLAMA_ORIGINS`에 지금 열린 페이지의 주소(`location.origin`)를 넣고 Ollama를 다시 시작한다. 와일드카드(`*`)가 아니라 정확한 주소를 쓴다. 배포 주소는 `https://eple-lab.github.io`, 개발 서버는 `http://localhost:5173`이다. 앱은 연결에 실패하면 엔진 설정을 자동으로 펼치고, Windows·macOS·Linux 탭으로 명령을 보여 주고 복사 버튼을 둔다. 처음 열리는 탭은 판별한 OS이고, 판별에 실패하면 Windows다(#79).
    - Windows(PowerShell): `setx OLLAMA_ORIGINS "<주소>"` 후 작업 표시줄에서 Ollama를 종료하고 다시 실행(새 프로세스에만 적용)
    - macOS: `launchctl setenv OLLAMA_ORIGINS "<주소>"` 후 메뉴 막대의 Ollama 앱을 종료하고 다시 실행

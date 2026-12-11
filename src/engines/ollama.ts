@@ -4,7 +4,7 @@ import type { ConnectionResult, EngineAdapter, EngineConfig, GenerateRequest } f
 
 export const OLLAMA_DEFAULTS = {
   baseUrl: "http://localhost:11434",
-  model: "llama3.2",
+  model: "qwen3.5:2b",
 } as const;
 
 type FetchFn = typeof fetch;

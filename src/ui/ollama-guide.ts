@@ -110,7 +110,7 @@ function stepItem(text: string): HTMLElement {
 
 export const CHECK_STEPS = [
   "Ollama가 실행 중인지 확인하세요 (앱을 켜거나 `ollama serve`).",
-  "대화용 모델이 있는지 확인하세요 (`ollama pull llama3.2`). 설정의 '생성 모델' 이름과 같아야 해요.",
+  "대화용 모델이 있는지 확인하세요 (`ollama pull qwen3.5:2b`). 설정의 '생성 모델' 이름과 같아야 해요.",
   "브라우저는 Chrome·Edge를 권장해요. '로컬 네트워크' 접근 권한을 물으면 허용하세요.",
 ] as const;
 
