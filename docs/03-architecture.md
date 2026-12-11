@@ -29,6 +29,36 @@ flowchart LR
 - 서버가 없다. 브라우저가 엔진 주소로 직접 호출한다 [가정, D10]. 엔진 3종 중 하나를 설정 화면에서 고른다 (D6).
 - 청크 JSON과 벡터스토어는 정적 파일이다 (D4). 첫 방문 때 로딩 진행률을 보이고 캐시한다.
 
+### 코드 구성 (2026-12-11 기준)
+
+스택은 Vite + TypeScript 정적 앱(프레임워크 없음, 테스트는 vitest), 서버 없음 (D10).
+
+```
+book-paper-library/
+├── docs/                  # 기획·설계·보안·작업·마무리 문서, 화면 시안, 평가 근거(evidence/)
+├── public/data/
+│   ├── chunks.json        # 서재 자료 청크 (id, kind, title, url, section, text 등)
+│   ├── chunks.sample.json # 청크 파일이 없을 때 쓰는 샘플
+│   └── vectorstore.json   # 청크 벡터 (model, dimensions, docPrefix, createdAt, items)
+├── src/
+│   ├── search/            # BM25(한국어 bigram), 코사인, 하이브리드 검색, 제목·저자 색인
+│   ├── rag/               # 프롬프트 조립, external_content 감싸기, KST 시간 컨텍스트, 인젝션 탐지
+│   ├── refusal/           # 거절 겹(인젝션·위기·정보 요청·근거 약함·모델), 표식 처리, 고정 문구
+│   ├── embedding/         # 브라우저 임베딩 (Transformers.js + ONNX Runtime WASM)
+│   ├── engines/           # 엔진 어댑터: Ollama, vLLM (Gemini는 예정)
+│   ├── judge/             # LLM-as-a-Judge 판정 (D17)
+│   ├── feedback/          # 답변 피드백 저장
+│   ├── eval/              # 평가 실행(숏·빠른·전체), 외국 문자 감지
+│   ├── ui/                # 첫 화면, 채팅, 출처 칩·근거 보기, 설정, 팝업, 연결 안내, 평가 패널
+│   ├── data.ts            # 청크·벡터스토어 로딩 (실패 시 안전 모드)
+│   ├── main.ts            # 앱 조립
+│   └── types.ts
+├── eval/                  # 평가 질문 세트(전체 47·숏 3·제목 색인), 검색·거절 측정 스크립트
+├── scripts/               # 벡터스토어 생성, 개인정보·번들 검사
+├── .githooks/, .github/   # 커밋 전 검사, CI·Pages 배포, 이슈 양식
+└── package.json
+```
+
 ## 2. 요청 흐름
 
 ```mermaid

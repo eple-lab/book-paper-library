@@ -20,7 +20,7 @@
 하지 않는 것: 로그인·회원, 외부 학술 DB·서점 실시간 검색, 재고·가격, 구매, 번역·대필, n8n 연동.
 
 - 기능 목록과 구현 상태: [docs/01-prd.md](docs/01-prd.md) 3장
-- 폴더 구조: [docs/00-overview.md](docs/00-overview.md) "프로젝트 구성"
+- 폴더 구조: [docs/03-architecture.md](docs/03-architecture.md) 1장 "코드 구성"
 - 요청 흐름·검색·거절·판정 설계: [docs/03-architecture.md](docs/03-architecture.md)
 - 최종 평가(47문항, 거절 판정 정확도 95.7%)와 남은 한계: [docs/07-wrap-up.md](docs/07-wrap-up.md)
 
