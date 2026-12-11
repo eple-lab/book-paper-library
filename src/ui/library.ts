@@ -9,15 +9,40 @@ export function filterByKind(chunks: Chunk[], tab: LibraryTab): Chunk[] {
   return tab === "all" ? chunks : chunks.filter((c) => c.kind === tab);
 }
 
+export interface LibraryItemModel {
+  /** 알약 태그의 클래스(shelf-tag book | shelf-tag paper) */
+  tagCls: string;
+  tagText: string;
+  title: string;
+  /** 작은 글씨 줄: 주제 · id */
+  meta: string;
+  /** 안전한 http(s) 주소. 없으면 null */
+  href: string | null;
+}
+
+/** 목록 한 줄에 보일 값. 화면(DOM)과 따로 두어 시험하기 쉽게 한다. */
+export function libraryItemModel(c: Chunk): LibraryItemModel {
+  const isBook = c.kind === "book";
+  return {
+    tagCls: `shelf-tag ${isBook ? "book" : "paper"}`,
+    tagText: isBook ? "책" : "논문",
+    title: chunkLabel(c),
+    meta: `${c.section} · ${c.id}`,
+    href: safeHref(c.url),
+  };
+}
+
 function itemFor(c: Chunk): HTMLElement {
-  const href = safeHref(c.url);
-  const link = href
-    ? el("a", { text: "출처", attrs: { href, target: "_blank", rel: "noopener noreferrer" } })
+  const m = libraryItemModel(c);
+  const link = m.href
+    ? el("a", { text: "출처", attrs: { href: m.href, target: "_blank", rel: "noopener noreferrer" } })
     : el("span", { text: "(링크 없음)" });
   return el("li", {}, [
-    el("span", { cls: "kind", text: c.kind === "book" ? "책" : "논문" }),
-    el("span", { text: ` ${c.id} ${chunkLabel(c)} · ${c.section} ` }),
-    link,
+    el("span", { cls: m.tagCls, text: m.tagText }),
+    el("div", { cls: "shelf-body" }, [
+      el("span", { cls: "shelf-title", text: m.title }),
+      el("small", {}, [el("span", { text: `${m.meta} · ` }), link]),
+    ]),
   ]);
 }
 
