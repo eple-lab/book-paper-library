@@ -38,6 +38,7 @@
 | [04-security.md](04-security.md) | 공개 저장소 보안 기준, 인젝션 방어, 키 관리 |
 | [05-work-plan.md](05-work-plan.md) | 작업 순서, 역할, 이슈 형식과 목록 |
 | [07-wrap-up.md](07-wrap-up.md) | 마무리 기록: 이슈별 처리 근거, 최종 평가 결과(47문항), 남은 한계, Pages 확인 |
+| [08-judge-comparison.md](08-judge-comparison.md) | 판정기 옛/새 비교: 바꾼 이유, 프롬프트·계산 차이, 전후 수치 |
 
 ## 프로젝트 구성
 

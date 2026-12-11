@@ -162,6 +162,7 @@ npm test      # 테스트 실행 (vitest run)
 | [docs/05-work-plan.md](docs/05-work-plan.md) | 작업 순서, 역할, 이슈 형식과 목록 |
 | [docs/06-acceptance.md](docs/06-acceptance.md) | 수용 기준 체크리스트(기능별 확인 항목과 확인 방법) |
 | [docs/07-wrap-up.md](docs/07-wrap-up.md) | 마무리 기록: 이슈별 처리 근거, 최종 평가 결과(47문항), 남은 한계 |
+| [docs/08-judge-comparison.md](docs/08-judge-comparison.md) | 판정기 옛/새 비교: 바꾼 이유, 프롬프트·계산 차이, 전후 수치 |
 
 ## 저작권과 이용 범위
 
