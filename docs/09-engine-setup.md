@@ -25,8 +25,19 @@
    - macOS: `launchctl setenv OLLAMA_ORIGINS "<주소>"` 후 메뉴 막대의 Ollama 앱을 종료하고 다시 실행한다.
    - Linux: `sudo systemctl edit ollama.service`의 `[Service]` 아래에 `Environment="OLLAMA_ORIGINS=<주소>"`를 추가하고 `sudo systemctl restart ollama`.
 3. 앱은 연결에 실패하면 "연결 방법" 팝업에 위 명령을 OS 탭(Windows·macOS·Linux)과 복사 버튼으로 보여 준다. 처음 열리는 탭은 판별한 OS다.
-4. 옵션은 `/api/chat` 요청에 `think`(추론 켜기·끄기)와 `options.temperature`로 보낸다(#87). 추론을 지원하지 않는 모델이나 옛 Ollama가 400을 돌려주면 옵션 없이 다시 보낸다. 임베딩 전용 모델의 400은 다시 보내지 않고 그 안내를 낸다. 2026-12-11 로컬 Ollama 0.40.19 + `qwen3.5:2b`(추론 지원)에 같은 모양으로 직접 보내 보니(앱 화면이 아닌 curl, 비스트리밍) `think:false`는 thinking 없이 20토큰으로 답했고(15.2초, 모델 로딩 포함), `think:true`는 120초 안에 끝나지 않았다. 앱 화면에서의 확인은 `[확인 필요]`.
+4. 옵션은 `/api/chat` 요청에 `think`(추론 켜기·끄기)와 `options.temperature`로 보낸다(#87). 추론을 지원하지 않는 모델이나 옛 Ollama가 400을 돌려주면 옵션 없이 다시 보낸다. 임베딩 전용 모델의 400은 다시 보내지 않고 그 안내를 낸다. 2026-12-11 로컬 Ollama 0.40.19 + `qwen3.5:2b`(추론 지원)에 같은 모양으로 직접 보내 보니(앱 화면이 아닌 curl, 비스트리밍) `think:false`는 thinking 없이 20토큰으로 답했고(15.2초, 모델 로딩 포함), `think:true`는 120초 안에 끝나지 않았다. 2026-12-12 앱 화면(크롬, 넓은 화면·모바일 폭)에서도 같은 설정으로 질문 5개에 답을 받았다(답 하나에 50~90초).
 5. 브라우저는 Chrome·Edge를 권장한다. "로컬 네트워크" 접근 권한을 물으면 허용한다. HTTPS 배포 페이지에서 `http://localhost` 호출이 막히는 환경이 있는지는 `[확인 필요]`다(`01-prd.md` 13장).
+
+### Qwen 추론 끄기 실측 (2026-12-12, 로컬 Ollama 0.40.19 + `qwen3.5:2b`, curl 비스트리밍)
+
+| 보내는 방식 | 걸린 시간 | 추론 글자 수 | 답 |
+| --- | --- | --- | --- |
+| `think: false` (앱 방식) | 28.4초 | 0 | 57토큰으로 답함 |
+| `think` 없이 질문 끝에 `/no_think` | 66.4초 | 1,557 | 토큰 한도(400)까지 추론만 하고 답이 비어 있음 |
+
+- 이 조합에서는 프롬프트에 적는 방식(`/no_think`)이 추론을 끄지 못했고, 요청의 `think: false`만 추론을 껐다. 앱은 `think: false`를 그대로 쓴다.
+- `/no_think`가 Qwen3.5에서 빠졌는지는 공식 문서로 확인하지 못했다(실측만 근거).
+- 앱 화면에서 답 하나에 50~90초 걸린 것은 추론 때문이 아니라 이 컴퓨터에서 2B 모델이 내는 속도다(위 표의 `think: false`도 28초).
 
 ## 3. vLLM (ngrok)
 
@@ -69,6 +80,18 @@
 
 - 표본이 한 번씩이라 평균으로 말하지 않는다. 무료 등급은 같은 요청도 응답 시간 편차가 크다(pack-flow 기록에서 1.4~12.6초).
 - 브라우저 임베딩(첫 질문 약 200MB)과 Pages 화면에서의 확인은 이 표에 들어 있지 않다.
+
+### 추론 수준 실측 (2026-12-12, 같은 무료 키, `generateContent` 비스트리밍, "하늘이 파란 이유를 한 문장으로")
+
+| 모델 | 옵션 없음 | `minimal` | `low` | `medium` | `high` | `thinkingBudget: 0` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 200, 추론 0 | 200, 추론 0, 1.0초 | 200, 추론 0 | 200, 추론 319토큰 | 200, 추론 424토큰 | **400** |
+| `gemini-3.6-flash` | 200, **추론 620토큰** | 200, 추론 0, 1.0초 | 200, 추론 376토큰 | 200, 추론 402토큰 | 200, 추론 522토큰 | 200, 추론 0(이번 호출만 192초) |
+| `gemini-3.8-flash` | 429(무료 한도) | 429 | 429 | 429 | 429 | 429 |
+
+- 공식 문서(AI Studio "Thinking", 2026-12-12 확인)는 3.x 이후 모델의 추론을 `thinking_level`(minimal·low·medium·high, 일부 xhigh)로 조절한다고 설명한다. 완전히 끄는 값은 없고, `minimal`은 "거의 끔"이다.
+- 같은 문서의 모델별 기본값: `gemini-3.5-flash-lite`·`gemini-3.1-flash-lite`는 minimal, `gemini-3.6-flash`·`gemini-3.8-flash`는 medium, `gemini-3.1-pro-preview`·`gemini-3-flash-preview`는 high다. `minimal`은 `gemini-3.8-flash`와 gemini-4 계열이 받지 않는다고 적혀 있다. 그 문서는 Interactions API(snake_case) 기준이라, `generateContent`의 `thinkingConfig.thinkingLevel`(camelCase)로 같은 값이 통하는지는 위 표로 확인했다.
+- 그래서 "끄기"에 옵션을 보내지 않으면 모델 기본값을 따른다. flash-lite는 원래 minimal이라 추론이 없었지만, `gemini-3.6-flash`는 옵션 없이 보내면 추론했다.
 
 ## 5. 브라우저 임베딩 모델 (모든 엔진 공통)
 

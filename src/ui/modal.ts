@@ -80,7 +80,8 @@ export function createModal(opts: { eyebrow: string; title: string; closeLabel?:
       cls: "modal",
       attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": `${id}-title`, tabindex: "-1", hidden: "" },
     },
-    [closeBtn, el("div", { cls: "eyebrow", text: opts.eyebrow }), titleEl, body],
+    // 머리(✕·eyebrow·제목)는 고정하고 몸통만 스크롤한다.
+    [el("div", { cls: "modal-head" }, [closeBtn, el("div", { cls: "eyebrow", text: opts.eyebrow }), titleEl]), body],
   );
 
   const modal: Modal = {
