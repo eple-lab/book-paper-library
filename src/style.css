@@ -52,6 +52,15 @@ body {
   transition: background 0.2s, color 0.2s;
 }
 #app { margin: 0; padding: 0; }
+
+/* 스크롤바: 테마색으로 가늘게(파이어폭스는 scrollbar-*, 크롬·엣지는 ::-webkit-scrollbar) */
+html { scrollbar-color: var(--line-2) transparent; }
+html, .modal { scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--mint); }
+::-webkit-scrollbar-corner { background: transparent; }
 .page { max-width: 880px; margin: 0 auto; padding: 0 20px 80px; }
 
 /* 위 막대 */
@@ -95,6 +104,8 @@ h1 { margin: 0 0 4px; }
 .status.ok::before { background: var(--mint); box-shadow: 0 0 0 3px var(--mint-soft); }
 .status.bad { color: var(--bad); border-color: var(--bad); }
 .status.bad::before { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.embed-status { font-size: 12px; color: var(--faint); white-space: nowrap; }
+.embed-status:empty { display: none; }
 .banner { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 10px; color: var(--bad); display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .banner button { flex: none; white-space: nowrap; }
 .banner span { min-width: 0; overflow-wrap: anywhere; }
@@ -110,7 +121,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .check-result.ok { color: var(--ok); }
 .check-result.bad { color: var(--bad); }
 /* 대화 */
-.log { max-height: calc(100vh - 230px); overflow-y: auto; display: flex; flex-direction: column; gap: 26px; padding: 8px 0; }
+/* 대화 목록은 자기 스크롤을 갖지 않는다(페이지 하나로만 스크롤, src/ui/scroll.ts). */
+.log { display: flex; flex-direction: column; gap: 26px; padding: 8px 0; }
 .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.user { align-self: flex-end; max-width: 80%; background: var(--navy); color: #fff; padding: 9px 16px; border-radius: 16px 16px 4px 16px; border: 1px solid var(--line-2); }
 .msg.bot { align-self: stretch; border-left: 2px solid var(--mint); padding-left: 18px; }
@@ -156,7 +168,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .fb[aria-pressed="true"] { background: var(--mint); border-color: var(--mint); color: var(--mint-ink); }
 .more-btn { margin-left: auto; border: 0; background: none; padding: 4px 0; font-size: 13px; color: var(--faint); }
 .more-btn:hover, .more-btn:focus-visible { color: var(--mint); }
-.more { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--muted); background: var(--bg-2); }
+/* 펼칠 때 화면 아래 고정 입력창에 가리지 않을 만큼 띄워서 보여 준다. */
+.more { scroll-margin-bottom: 150px; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--muted); background: var(--bg-2); }
 .more[hidden] { display: none; }
 .more .tag { margin-top: 6px; }
 .key-warn { margin: 4px 0; color: var(--warn); font-size: 0.9em; }
@@ -207,6 +220,7 @@ progress { width: 100%; max-width: 320px; }
 @media (max-width: 600px) {
   .hero { padding-top: 36px; }
   .status { font-size: 0; padding: 8px 10px; }
+  .embed-status { display: none; }
   .shelf-grid { grid-template-columns: 1fr 1fr; }
   .shelf-grid .stat:last-child { grid-column: span 2; }
   .msg.user { max-width: 92%; }

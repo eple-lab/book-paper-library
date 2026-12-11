@@ -64,10 +64,19 @@ type Tokenizer = Awaited<ReturnType<typeof AutoTokenizer.from_pretrained>>;
 
 export class BrowserEmbedder implements QueryEmbedder {
   private ready: Promise<{ tokenizer: Tokenizer; session: ort.InferenceSession }> | null = null;
+  // 미리 받기와 첫 질문이 겹쳐도 둘 다 진행률을 받도록 듣는 쪽을 모아 둔다.
+  private listeners = new Set<(p: EmbedProgress) => void>();
+  private last: EmbedProgress | null = null;
 
   constructor(private queryPrefix: string = DEFAULT_QUERY_PREFIX) {}
 
-  private load(report: (p: EmbedProgress) => void) {
+  private load(listener: (p: EmbedProgress) => void) {
+    this.listeners.add(listener);
+    if (this.last) listener(this.last);
+    const report = (p: EmbedProgress) => {
+      this.last = p;
+      for (const l of this.listeners) l(p);
+    };
     if (!this.ready) {
       this.ready = (async () => {
         hfEnv.allowLocalModels = false;
@@ -106,7 +115,17 @@ export class BrowserEmbedder implements QueryEmbedder {
         this.ready = null;
       });
     }
+    const done = () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.last = null;
+    };
+    this.ready.then(done, done);
     return this.ready;
+  }
+
+  /** 연결 확인이 끝나면 뒤에서 모델을 미리 받아 둔다(첫 질문 대기 줄이기). */
+  async preload(onProgress?: (p: EmbedProgress) => void): Promise<void> {
+    await this.load(onProgress ?? (() => {}));
   }
 
   async embedQuery(question: string, onProgress?: (p: EmbedProgress) => void): Promise<number[]> {

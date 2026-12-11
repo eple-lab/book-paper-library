@@ -3,6 +3,8 @@ import { GROUNDED_LABEL, JudgeError } from "../judge/judge";
 import type { JudgeResult } from "../judge/judge";
 import { el } from "./dom";
 
+const reduceMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 /** 판정 실패 때 배지에 보이는 글자(영문 식별자 judgeError는 화면에 쓰지 않는다). */
 export const JUDGE_FAILED_BADGE = "판정 실패";
 
@@ -57,7 +59,12 @@ export function createJudgePanel(opts: {
     if (open) more.removeAttribute("hidden");
     else more.setAttribute("hidden", "");
   };
-  moreBtn.addEventListener("click", () => setMore(moreBtn.getAttribute("aria-expanded") !== "true"));
+  moreBtn.addEventListener("click", () => {
+    const open = moreBtn.getAttribute("aria-expanded") !== "true";
+    setMore(open);
+    // 펼친 패널이 화면 밖(입력창 아래)에 있으면 보이는 곳까지 옮긴다. jsdom에는 scrollIntoView가 없다.
+    if (open) more.scrollIntoView?.({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+  });
   const up = el("button", { text: "좋아요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
   const down = el("button", { text: "별로예요", cls: "fb", attrs: { type: "button", "aria-pressed": "false" } });
 
