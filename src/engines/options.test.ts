@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TEMPERATURE,
+  convertThinking,
   geminiGenerationConfig,
   ollamaOptionFields,
   parseTemperature,
@@ -51,9 +52,39 @@ describe("엔진별 옵션 모양", () => {
     expect(ollamaOptionFields({ temperature: 0, thinking: "on" })).toEqual({ options: { temperature: 0 }, think: true });
     expect(ollamaOptionFields({ temperature: null, thinking: "default" })).toEqual({});
   });
-  it("Gemini: 추론 끄기는 보내지 않고(3.x가 thinkingBudget 0을 거절), 켜기는 thinkingLevel, 서버 기본이면 비운다", () => {
-    expect(geminiGenerationConfig({})).toEqual({ temperature: 0.3 });
-    expect(geminiGenerationConfig({ temperature: 1, thinking: "on" })).toEqual({ temperature: 1, thinkingConfig: { thinkingLevel: "high" } });
+  it("Gemini: 기본은 thinkingLevel minimal, 수준은 그대로, 모델 기본이면 비운다(thinkingBudget은 쓰지 않는다)", () => {
+    expect(geminiGenerationConfig({})).toEqual({ temperature: 0.3, thinkingConfig: { thinkingLevel: "minimal" } });
+    expect(geminiGenerationConfig({ temperature: 1, thinking: "medium" })).toEqual({ temperature: 1, thinkingConfig: { thinkingLevel: "medium" } });
     expect(geminiGenerationConfig({ temperature: null, thinking: "default" })).toEqual({});
+    expect(JSON.stringify(geminiGenerationConfig({ thinking: "high" }))).not.toContain("thinkingBudget");
+  });
+  it("Gemini: 예전 값 끄기·켜기는 minimal·high로 옮긴다", () => {
+    expect(geminiGenerationConfig({ thinking: "off" })).toEqual({ temperature: 0.3, thinkingConfig: { thinkingLevel: "minimal" } });
+    expect(geminiGenerationConfig({ thinking: "on" })).toEqual({ temperature: 0.3, thinkingConfig: { thinkingLevel: "high" } });
+  });
+  it("Ollama·vLLM: Gemini 수준이 넘어오면 minimal은 끄기, low 이상은 켜기", () => {
+    expect(ollamaOptionFields({ thinking: "minimal" })).toEqual({ options: { temperature: 0.3 }, think: false });
+    expect(ollamaOptionFields({ thinking: "low" })).toEqual({ options: { temperature: 0.3 }, think: true });
+    expect(requestOptionFields({ thinking: "high" })).toEqual({ temperature: 0.3, chat_template_kwargs: { enable_thinking: true } });
+  });
+});
+
+describe("convertThinking (엔진을 바꿀 때)", () => {
+  it("Gemini로: 끄기→minimal, 켜기→high, 기본·수준은 그대로", () => {
+    expect(convertThinking("off", true)).toBe("minimal");
+    expect(convertThinking("on", true)).toBe("high");
+    expect(convertThinking("default", true)).toBe("default");
+    expect(convertThinking("low", true)).toBe("low");
+  });
+  it("다른 엔진으로: minimal→끄기, low 이상→켜기, 기본은 그대로", () => {
+    expect(convertThinking("minimal", false)).toBe("off");
+    expect(convertThinking("medium", false)).toBe("on");
+    expect(convertThinking("default", false)).toBe("default");
+    expect(convertThinking("off", false)).toBe("off");
+  });
+  it("parseThinking은 수준 값도 받고 모르는 값은 버린다", () => {
+    expect(parseThinking("minimal")).toBe("minimal");
+    expect(parseThinking("xhigh")).toBeNull();
+    expect(parseThinking("<script>")).toBeNull();
   });
 });

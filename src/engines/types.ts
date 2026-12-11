@@ -1,3 +1,5 @@
+import type { ThinkingChoice } from "./options";
+
 export interface EngineConfig {
   baseUrl: string;
   apiKey?: string;
@@ -5,8 +7,8 @@ export interface EngineConfig {
   model: string;
   /** 답변 온도(모든 엔진). 없으면 기본 0.3, null이면 서버 기본(보내지 않음). */
   temperature?: number | null;
-  /** 추론(thinking, 모든 엔진). 없으면 기본 "off", "default"면 서버 기본(보내지 않음). */
-  thinking?: "off" | "on" | "default";
+  /** 추론(thinking, 모든 엔진). Ollama·vLLM은 off/on/default(없으면 off), Gemini는 수준/default(없으면 minimal). "default"면 보내지 않는다. */
+  thinking?: ThinkingChoice;
 }
 
 export type EngineKind = "ollama" | "vllm" | "gemini";

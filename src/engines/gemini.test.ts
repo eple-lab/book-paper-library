@@ -98,7 +98,7 @@ describe("GeminiAdapter.generate", () => {
     expect(body(f.calls[0])).toEqual({
       contents: [{ role: "user", parts: [{ text: "질문" }] }],
       systemInstruction: { parts: [{ text: "시스템 지시" }] },
-      generationConfig: { temperature: 0.3 },
+      generationConfig: { temperature: 0.3, thinkingConfig: { thinkingLevel: "minimal" } },
     });
   });
 
