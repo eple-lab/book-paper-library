@@ -33,10 +33,11 @@
 | 문서 | 내용 |
 | --- | --- |
 | [01-prd.md](01-prd.md) | 문제 정의, 타겟 유저, MVP 기능, 근거 자료 계획, 화면 구성 |
-| [02-decisions.md](02-decisions.md) | 확정 결정 기록 (D1~D10), 미정 항목, 가정 |
+| [02-decisions.md](02-decisions.md) | 확정 결정 기록 (D1~D22), 미정 항목, 가정 |
 | [03-architecture.md](03-architecture.md) | 검색·RAG·엔진·판정 구조, 데이터 흐름 |
 | [04-security.md](04-security.md) | 공개 저장소 보안 기준, 인젝션 방어, 키 관리 |
 | [05-work-plan.md](05-work-plan.md) | 작업 순서, 역할, 이슈 형식과 목록 |
+| [07-wrap-up.md](07-wrap-up.md) | 마무리 기록: 이슈별 처리 근거, 최종 평가 결과(47문항), 남은 한계, Pages 확인 |
 
 ## 프로젝트 구성
 
