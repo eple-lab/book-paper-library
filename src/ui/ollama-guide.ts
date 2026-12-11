@@ -84,10 +84,34 @@ export function buildOriginGuides(origin: unknown): Record<Exclude<Os, "unknown"
   };
 }
 
+export const OS_ORDER: Exclude<Os, "unknown">[] = ["windows", "mac", "linux"];
+export const OS_TAB_LABEL: Record<Exclude<Os, "unknown">, string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
+
+/** 복사할 명령 전체(여러 줄이면 줄바꿈으로 잇는다). */
+export function commandText(g: OsGuide): string {
+  return g.commands.join("\n");
+}
+
+/** `백틱` 부분을 code 조각으로 나눈다(HTML 해석 없이 글 조각만 돌려준다). */
+export function splitInlineCode(text: string): { text: string; code: boolean }[] {
+  return text
+    .split("`")
+    .map((t, i) => ({ text: t, code: i % 2 === 1 }))
+    .filter((p) => p.text.length > 0);
+}
+
+function stepItem(text: string): HTMLElement {
+  return el(
+    "li",
+    {},
+    splitInlineCode(text).map((p) => (p.code ? el("code", { text: p.text }) : document.createTextNode(p.text))),
+  );
+}
+
 export const CHECK_STEPS = [
-  "① Ollama가 실행 중인지 확인하세요 (앱을 켜거나 `ollama serve`).",
-  "② 대화용 모델이 있는지 확인하세요 (`ollama pull llama3.2`). 설정의 '생성 모델' 이름과 같아야 해요.",
-  "③ 브라우저는 Chrome·Edge를 권장해요. '로컬 네트워크' 접근 권한을 물으면 허용하세요.",
+  "Ollama가 실행 중인지 확인하세요 (앱을 켜거나 `ollama serve`).",
+  "대화용 모델이 있는지 확인하세요 (`ollama pull llama3.2`). 설정의 '생성 모델' 이름과 같아야 해요.",
+  "브라우저는 Chrome·Edge를 권장해요. '로컬 네트워크' 접근 권한을 물으면 허용하세요.",
 ] as const;
 
 type Clip = { writeText(t: string): Promise<void> } | undefined;
@@ -103,53 +127,57 @@ export function renderOriginGuide(opts: {
   const clip: Clip =
     opts.clipboard ?? (typeof navigator !== "undefined" ? (navigator.clipboard as Clip) : undefined);
 
-  const block = (g: OsGuide): HTMLElement => {
-    const code = g.commands.join("\n");
-    const pre = el("pre", { cls: "code" }, [el("code", { text: code })]);
-    const note = el("small", { cls: "copy-note", attrs: { role: "status" } });
-    const copy = el("button", { text: "복사", cls: "copy", attrs: { type: "button" } });
-    copy.addEventListener("click", () => {
-      if (!clip) {
-        note.textContent = "복사 기능을 쓸 수 없어요. 코드를 직접 선택해 복사하세요.";
-        return;
-      }
-      clip.writeText(code).then(
-        () => {
-          note.textContent = "복사했어요.";
-        },
-        () => {
-          note.textContent = "복사하지 못했어요. 코드를 직접 선택해 복사하세요.";
-        },
-      );
+  const order = OS_ORDER;
+  const start: Exclude<Os, "unknown"> = opts.os === "unknown" ? "windows" : opts.os;
+  const cmd = el("span", { cls: "cmd" });
+  const note = el("small", { cls: "copy-note", attrs: { role: "status" } });
+  const after = el("small", { cls: "os-after" });
+  let current = start;
+  const copy = el("button", { text: "복사", cls: "copy", attrs: { type: "button" } });
+  copy.addEventListener("click", () => {
+    const code = commandText(guides[current]);
+    if (!clip) {
+      note.textContent = "복사 기능을 쓸 수 없어요. 코드를 직접 선택해 복사하세요.";
+      return;
+    }
+    clip.writeText(code).then(
+      () => {
+        note.textContent = "복사했어요.";
+      },
+      () => {
+        note.textContent = "복사하지 못했어요. 코드를 직접 선택해 복사하세요.";
+      },
+    );
+  });
+  const tabButtons = order.map((k) => {
+    const b = el("button", { cls: "tab", text: OS_TAB_LABEL[k], attrs: { type: "button", "aria-pressed": "false" } });
+    b.addEventListener("click", () => show(k));
+    return b;
+  });
+  const show = (k: Exclude<Os, "unknown">) => {
+    current = k;
+    order.forEach((o, i) => {
+      tabButtons[i].setAttribute("aria-pressed", String(o === k));
+      tabButtons[i].classList.toggle("on", o === k);
     });
-    return el("div", { cls: "os-guide" }, [
-      el("strong", { text: g.title }),
-      pre,
-      el("div", { cls: "copy-row" }, [copy, note]),
-      el("small", { text: g.after }),
-    ]);
+    cmd.textContent = commandText(guides[k]);
+    after.textContent = guides[k].after;
+    note.textContent = "";
   };
+  show(start);
 
-  const order: Exclude<Os, "unknown">[] = ["windows", "mac", "linux"];
   const children: Node[] = [
     el("strong", { text: "엔진에 연결하지 못했어요. 이렇게 확인해 보세요." }),
-    el("ol", { cls: "steps" }, CHECK_STEPS.map((s) => el("li", { text: s }))),
+    el("ol", { cls: "steps" }, CHECK_STEPS.map((s) => stepItem(s))),
     el("p", {
       cls: "origin-line",
       text: `허용 주소(OLLAMA_ORIGINS)에 이 페이지의 주소를 넣어야 해요: ${sanitizeOrigin(opts.origin)}`,
     }),
+    el("div", { cls: "tabs" }, tabButtons),
+    el("div", { cls: "code" }, [cmd, copy]),
+    note,
+    after,
   ];
-
-  if (opts.os === "unknown") {
-    for (const k of order) children.push(block(guides[k]));
-  } else {
-    children.push(block(guides[opts.os]));
-    const others = el("details", { cls: "other-os" }, [
-      el("summary", { text: "다른 OS 보기" }),
-      ...order.filter((k) => k !== opts.os).map((k) => block(guides[k])),
-    ]);
-    children.push(others);
-  }
 
   const retry = el("button", { text: "다시 확인", attrs: { type: "button" } });
   retry.addEventListener("click", opts.onRetry);

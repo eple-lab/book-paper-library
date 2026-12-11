@@ -6,6 +6,10 @@ import {
   buildOriginGuides,
   CHECK_STEPS,
   ORIGIN_PLACEHOLDER,
+  OS_ORDER,
+  OS_TAB_LABEL,
+  commandText,
+  splitInlineCode,
 } from "./ollama-guide";
 
 const WIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
@@ -208,5 +212,31 @@ describe("CHECK_STEPS", () => {
     expect(joined).toContain("ollama serve");
     expect(joined).toContain("ollama pull llama3.2");
     expect(joined).toContain("Chrome");
+  });
+
+  it("<ol>이 번호를 매기므로 ①②③ 문자는 글에 없다", () => {
+    for (const s of CHECK_STEPS) expect(s).not.toMatch(/[①②③]/);
+  });
+});
+
+describe("OS 탭", () => {
+  const ORIGIN = "https://eple-lab.github.io";
+  it("탭은 Windows, macOS, Linux 순서이고 각 OS 명령이 하나로 이어진다", () => {
+    expect(OS_ORDER.map((k) => OS_TAB_LABEL[k])).toEqual(["Windows", "macOS", "Linux"]);
+    const g = buildOriginGuides(ORIGIN);
+    expect(commandText(g.windows)).toBe(`setx OLLAMA_ORIGINS "${ORIGIN}"`);
+    expect(commandText(g.mac)).toBe(`launchctl setenv OLLAMA_ORIGINS "${ORIGIN}"`);
+    expect(commandText(g.linux).split("\n")[0]).toBe("sudo systemctl edit ollama.service");
+  });
+});
+
+describe("splitInlineCode", () => {
+  it("백틱 안은 code, 밖은 일반 글로 나눈다", () => {
+    expect(splitInlineCode("켜세요 (`ollama serve`) 끝")).toEqual([
+      { text: "켜세요 (", code: false },
+      { text: "ollama serve", code: true },
+      { text: ") 끝", code: false },
+    ]);
+    expect(splitInlineCode("")).toEqual([]);
   });
 });
